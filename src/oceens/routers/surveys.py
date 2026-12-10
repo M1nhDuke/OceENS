@@ -187,7 +187,7 @@ async def create_survey(
                             existing_respondent_user_ids
                         )
 
-                        # Insertion (INSERT) : ajouter uniquement les nouvelles affectations
+                        # Insertion (INSERT): add only the new assignments
                         for user_id in user_ids:
                             if user_id in existing_respondent_user_ids:
                                 continue  # Already assigned to this survey, do nothing
@@ -641,7 +641,7 @@ def submit_reponses(
             )
             session.add(respondent)
 
-        # Commit de la transaction principale
+        # Commit of the main transaction
         session.commit()
 
     except Exception as e:

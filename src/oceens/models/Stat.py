@@ -20,7 +20,7 @@ class Stat(SQLModel, table=True):
     color_scale: str = Field(
         sa_column=Column("color_scale", String, nullable=False)
     )
-    # Type de section auquel cette stat s'applique
+    # Section type this stat applies to
     section_type: str = Field(
         sa_column=Column("section_type", String, nullable=False)
     )

@@ -213,7 +213,7 @@ code {
     color: var(--text-muted, #7f8fa6);
 }
 
-/* ─── Formulaire de tarif ─────────────────────────────────────────────── */
+/* ─── Price form ───────────────────────────────────────────────────────── */
 
 .price-form {
     display: grid;

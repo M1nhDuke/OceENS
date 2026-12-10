@@ -301,4 +301,4 @@ def teacher_sort_key(name: str) -> str:
     return re.sub(r"\s+", " ", without_accents).strip()
 
 
-# ┌─ Gestion du cycle de vie (lifespan) ──────────────────────────────────┐
+# ┌─ Lifecycle management (lifespan) ─────────────────────────────────────┐

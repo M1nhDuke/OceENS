@@ -97,7 +97,7 @@ def _blank_report():
         "input_tokens": 0,
         "output_tokens": 0,
         "summaries_priced": 0,  # summaries actually priced
-        "summaries_unpriced": 0,  # compteurs ou tarif manquants
+        "summaries_unpriced": 0,  # counters or price missing
         "models": {},  # breakdown per model, for display
     }
 

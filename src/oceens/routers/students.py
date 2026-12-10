@@ -58,7 +58,7 @@ def add_survey_students(
         ).split(",")
         if domain.strip()
     }
-    # Regex de validation basique d'une adresse mail
+    # Basic validation regex for an email address
     email_pattern = re.compile(
         r"^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
     )

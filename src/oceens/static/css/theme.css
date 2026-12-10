@@ -348,7 +348,7 @@ html[data-theme="dark"] .page-survey-create .param-ue-header:hover {
     background: var(--theme-surface-hover);
 }
 
-/* Select2 (choix des profs) */
+/* Select2 (teacher choice) */
 html[data-theme="dark"] .page-survey-create .select2-container--default .select2-selection--multiple,
 html[data-theme="dark"] .page-survey-create .select2-dropdown {
     color: var(--theme-text);

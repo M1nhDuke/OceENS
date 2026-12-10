@@ -17,7 +17,7 @@ backend_router = APIRouter(tags=["Backend"], prefix="/backend")
 # an "active" (in use) template cannot be edited or deleted.
 
 
-# ┌─ Page : Gestion des templates (admin only) ─────────────────────────┐
+# ┌─ Page: Template management (admin only) ────────────────────────────┐
 @backend_router.get("/templates", response_class=HTMLResponse)
 def backend_templates_page(request: Request, session: SessionDep):
     """Admin page listing the templates with their sections/questions/surveys.
@@ -193,7 +193,7 @@ def delete_template(request: Request, template_id: int, session: SessionDep):
         )
 
     try:
-        # Suppression en cascade : questions → sections → template
+        # Cascading delete: questions → sections → template
         sections = session.exec(
             select(Section).where(Section.template_id == template_id)
         ).all()

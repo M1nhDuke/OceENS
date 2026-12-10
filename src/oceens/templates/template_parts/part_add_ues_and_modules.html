@@ -61,7 +61,7 @@
             .replace(/>/g, '&gt;');
     }
 
-    // ─── Tri des professeurs (accents, casse, espaces) ──
+    // ─── Sorting the teachers (accents, case, spaces) ───
     // JS equivalent of teacher_sort_key() on the Python side (app.py), so that
     // sorting stays consistent between the initial load (server) and the additions
     // made live on this page.
@@ -116,7 +116,7 @@
         initProfSelects();
     }
 
-    // ─── Render une UE ──────────────────────────────────
+    // ─── Render one UE ──────────────────────────────────
     function renderUE(ue, index) {
         const isOpen = ue._open !== false;
         return `
@@ -143,7 +143,7 @@
         `;
     }
 
-    // ─── Render un Module ───────────────────────────────
+    // ─── Render one Module ──────────────────────────────
     function renderProfSelectOptions(mod) {
         const selected = new Set(mod.teachers || []);
         const allNames = sortTeachers(

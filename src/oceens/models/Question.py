@@ -30,7 +30,7 @@ class Question(SQLModel, table=True):
     question_type: Optional[str] = Field(
         default=None, sa_column=Column("question_type", String)
     )
-    # Langue de la question
+    # Language of the question
     language: Optional[str] = Field(default=None, sa_column=Column("language", String))
     # Label in French
     text_fr: Optional[str] = Field(default=None, sa_column=Column("text_fr", Text))
