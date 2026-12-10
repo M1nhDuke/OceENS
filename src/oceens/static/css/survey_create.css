@@ -71,7 +71,7 @@
     background: rgba(71, 10, 104, 0.05);
 }
 
-/* --- Liste des UE --- */
+/* --- List of UEs --- */
 .param-ue-list {
     display: flex;
     flex-direction: column;

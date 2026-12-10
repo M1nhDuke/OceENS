@@ -64,7 +64,7 @@ const SurveyModule = {
         });
     },
 
-    // ─── Suivi de la progression ─────────────────────────
+    // ─── Progress tracking ───────────────────────────────
     setupProgressTracking() {
         document.querySelectorAll('input[type="radio"]').forEach(el => {
             el.addEventListener('change', () => this.updateProgress());
@@ -167,7 +167,7 @@ const SurveyModule = {
         return false;
     },
 
-    // ─── Logique de satisfaction ─────────────────────────
+    // ─── Satisfaction logic ──────────────────────────────
     // Called when Q1 (overall satisfaction) is answered
     handleSatisfaction(radio) {
         if (!radio.checked) // Prevent invalid call
@@ -245,7 +245,7 @@ const SurveyModule = {
             if (nextBlock.classList.contains('q-hidden')) {
                 nextBlock.classList.remove('q-hidden');
                 nextBlock.classList.add('q-visible');
-                // Scroll vers la question
+                // Scroll to the question
                 setTimeout(() => {
                     nextBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 100);
@@ -371,7 +371,7 @@ const SurveyModule = {
         };
     },
 
-    // ─── Afficher les erreurs de validation ─────────────
+    // ─── Show the validation errors ─────────────────────
     showValidationErrors(missingBlocks) {
         // Remove the previous highlights
         document.querySelectorAll('.missing-answer').forEach(el => el.classList.remove('missing-answer'));
@@ -381,7 +381,7 @@ const SurveyModule = {
             block.classList.add('missing-answer');
         });
 
-        // Afficher le message d'erreur
+        // Show the error message
         const errorContainer = document.getElementById('validation-errors');
         const errorCount = document.getElementById('validation-errors-count');
         if (errorContainer) {
@@ -399,7 +399,7 @@ const SurveyModule = {
         }
     },
 
-    // ─── Masquer les erreurs de validation ───────────────
+    // ─── Hide the validation errors ──────────────────────
     hideValidationErrors() {
         const errorContainer = document.getElementById('validation-errors');
         if (errorContainer) errorContainer.style.display = 'none';
@@ -420,7 +420,7 @@ const SurveyModule = {
             return true;
         };
 
-        // Collecter les radios
+        // Collect the radio buttons
         form.querySelectorAll('input[type="radio"]:checked').forEach(r => {
             //if (r.name.includes('_exclusive_prof')) return;
             if (r.name.startsWith('ue_filter_')) return;
@@ -437,7 +437,7 @@ const SurveyModule = {
             answers.push(rep);
         });
 
-        // Collecter les checkboxes
+        // Collect the checkboxes
         form.querySelectorAll('input[type="checkbox"]:checked').forEach(c => {
             if (!isVisible(c)) return;
             const rep = {
@@ -451,7 +451,7 @@ const SurveyModule = {
             answers.push(rep);
         });
 
-        // Collecter les textareas
+        // Collect the textareas
         form.querySelectorAll('textarea.open-answer').forEach(ta => {
             if (!isVisible(ta)) return;
             const val = ta.value.trim();
@@ -544,7 +544,7 @@ const SurveyModule = {
     },
 };
 
-// ─── Init au chargement ─────────────────────────────
+// ─── Init on load ───────────────────────────────────
 if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         SurveyModule.init();

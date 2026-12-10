@@ -34,7 +34,7 @@ logger = logging.getLogger("uvicorn.error")
 # creating a provider and at call time.
 API_TYPES = ("ollama", "openai", "anthropic")
 
-# Noms de variables d'environnement acceptables pour `api_key_env`.
+# Environment variable names acceptable for `api_key_env`.
 _API_KEY_ENV_PATTERN = re.compile(r"^(LLM_[A-Z0-9_]+|[A-Z0-9_]+_API_KEY)$")
 
 # Explicit refusal, even if the pattern above were ever widened.
@@ -504,7 +504,7 @@ def _ask_ollama(provider, model, prompt, session, timeout, seed, max_tokens):
     if not text:
         return None, data, response.status_code
 
-    # Ollama compte en nanosecondes.
+    # Ollama counts in nanoseconds.
     total_duration = data.get("total_duration")
     duration_s = total_duration / 1_000_000_000 if total_duration else elapsed
 

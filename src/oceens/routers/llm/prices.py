@@ -133,7 +133,7 @@ def save_price(
     flat_cost_max: str = Form("0"),
     input_price_per_mtok: str = Form("0"),
     output_price_per_mtok: str = Form("0"),
-    currency: str = Form("EUR"),  # devise de saisie : EUR ou USD
+    currency: str = Form("EUR"),  # entry currency: EUR or USD
     provider_id: str = Form(""),  # empty = generic price
     note: str = Form(""),
     price_id: str = Form(""),  # empty = creation

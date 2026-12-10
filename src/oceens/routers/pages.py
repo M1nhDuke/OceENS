@@ -1020,4 +1020,4 @@ async def admin_dashboard(
 
 # └────────────────────────────────────────────────────────────────┘
 
-# ┌─ API : Gestion des rôles utilisateurs (accès restreint Admin) ────┐
+# ┌─ API: User role management (restricted to Admin) ─────────────────┐

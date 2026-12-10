@@ -31,7 +31,7 @@ class Section(SQLModel, table=True):
         ),
     )
 
-    # Titre de la section
+    # Title of the section
     name: Optional[str] = Field(default=None, sa_column=Column("name", String))
     # Display order of the section in the survey
     order: Optional[int] = Field(default=None, sa_column=Column("order", Integer))

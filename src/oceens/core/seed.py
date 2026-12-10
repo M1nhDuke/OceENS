@@ -140,7 +140,7 @@ SEEDED_SURVEYS = [
 
 
 def seed_users(session: Session):
-    """Remplit la table users."""
+    """Fills the users table."""
 
     user_data = [
         (1, "antoine.gademer@epf.fr"),
@@ -163,7 +163,7 @@ def seed_users(session: Session):
 
 
 def seed_roles(session: Session):
-    """Remplit la table roles."""
+    """Fills the roles table."""
 
     role_data = [
         (1, "admin"),
@@ -183,7 +183,7 @@ def seed_roles(session: Session):
 
 
 def seed_templates(session: Session):
-    """Remplit la table templates."""
+    """Fills the templates table."""
     templates_data = [
         {"template_id": 1, "name": "Sondage_Semestriel_2025", "user_id": 1, "active": True},
         {"template_id": 2, "name": "Sondage_Court",            "user_id": 1, "active": True},
@@ -195,7 +195,7 @@ def seed_templates(session: Session):
 
 
 def seed_sections(session: Session):
-    """Remplit la table sections."""
+    """Fills the sections table."""
     sections_data = [
         # ── Template 1 : Sondage_Semestriel_2025 ─────────────────────────
         {"template_id": 1, "section_id": 1, "name": "Campus",             "order": 1, "section_type": "C"},
@@ -219,7 +219,7 @@ def seed_sections(session: Session):
 
 
 def seed_questions(session: Session):
-    """Remplit la table questions."""
+    """Fills the questions table."""
     questions_data = [
         (
             1,
@@ -434,7 +434,7 @@ def seed_questions(session: Session):
 
 
 def seed_options(session: Session):
-    """Remplit la table options."""
+    """Fills the options table."""
     options_data = [
         (1, "Totalement satisfait", "Totally satisfied", 1),
         (1, "Très satisfait", "Very satisfied", 1),
@@ -613,7 +613,7 @@ def _get_csv_value(row: dict, *possible_names: str) -> str:
 
 
 def seed_programs(session: Session):
-    """Remplit la table programs depuis seed_data/Program_list.csv."""
+    """Fills the programs table from seed_data/Program_list.csv."""
 
     # Clean table first
     session.exec(delete(Program))
@@ -665,7 +665,7 @@ def seed_programs(session: Session):
 
 
 def seed_surveys(session: Session):
-    """Remplit la table surveys."""
+    """Fills the surveys table."""
     for survey_data in SEEDED_SURVEYS:
         program = session.get(Program, survey_data["program"])
         if program is None or program.campus != survey_data["campus"]:
@@ -913,7 +913,7 @@ def seed_modules(session: Session):
 
 
 def seed_respondents(session: Session):
-    """Remplit la table respondents."""
+    """Fills the respondents table."""
 
     for survey_data in SEEDED_SURVEYS:
         for _submission_id, user_id, created_at in SEEDED_SUBMISSIONS:
@@ -927,7 +927,7 @@ def seed_respondents(session: Session):
 
 
 def seed_submissions(session: Session):
-    """Remplit la table submissions."""
+    """Fills the submissions table."""
 
     submissions_per_survey = len(SEEDED_SUBMISSIONS)
     for survey_data in SEEDED_SURVEYS:
@@ -951,7 +951,7 @@ STAT_COLOR_THRESHOLDS = {
 }
 
 def seed_stats(session: Session):
-    """Remplit la table stats."""
+    """Fills the stats table."""
 
     for stat in STAT_COLOR_THRESHOLDS:
         stats = Stat(
@@ -969,7 +969,7 @@ def seed_stats(session: Session):
 
 
 def seed_answers(session: Session):
-    """Remplit la table answers."""
+    """Fills the answers table."""
 
     for survey_data in SEEDED_SURVEYS:
         csv_path = DATA_DIR / survey_data["answers_file"]

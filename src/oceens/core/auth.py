@@ -89,10 +89,10 @@ ALLOWED_DOMAINS = (
 entra_router = APIRouter()
 dev_router = APIRouter()
 
-# ┌─ Configuration Azure Entra ID (variables d'environnement) ──────────────┐
-# Ces informations viennent du portail Azure Entra ID
+# ┌─ Azure Entra ID configuration (environment variables) ──────────────────┐
+# This information comes from the Azure Entra ID portal
 CLIENT_ID = os.environ.get("ENTRA_CLIENT_ID")
-# ID unique de l'application dans Azure Entra
+# Unique ID of the application in Azure Entra
 CLIENT_SECRET = os.environ.get("ENTRA_CLIENT_SECRET")
 # Secret key for authentication (confidential)
 TENANT_ID = os.environ.get("ENTRA_TENANT_ID")
@@ -127,7 +127,7 @@ if SECRET_KEY is None:
 # In local development (self-signed certificate), sessions are empty,
 # so they are stored temporarily in memory as a fallback.
 _pending_states: set = set()
-# Stockage temporaire des "states" en attente de confirmation
+# Temporary storage of the "states" waiting for confirmation
 _user_sessions: dict = {}
 # Temporary storage of user sessions: session_token → user dict
 # └───────────────────────────────────────────────────────────────────────────┘
@@ -145,7 +145,7 @@ def _build_msal_app():
     return msal.ConfidentialClientApplication(
         CLIENT_ID,
         authority=AUTHORITY,
-        client_credential=CLIENT_SECRET,  # Authentification de l'application
+        client_credential=CLIENT_SECRET,  # The application's authentication
     )
 
 
@@ -157,7 +157,7 @@ def _is_email_allowed(email: str) -> bool:
     return domain in [d.lower().strip() for d in ALLOWED_DOMAINS if d]
 
 
-# ┌─ Route 1/3 : Initier la connexion ────────────────────────────────────────┐
+# ┌─ Route 1/3: Start the sign-in ────────────────────────────────────────────┐
 
 
 @entra_router.get("/login")
@@ -181,11 +181,11 @@ async def login(request: Request):
     # Generates a unique identifier for this sign-in attempt
     state = str(uuid.uuid4())
 
-    # Stocke le state en session Starlette (fonctionne en production)
+    # Stores the state in the Starlette session (works in production)
     request.session["auth_state"] = state
-    # _pending_states.add(state)  # Optionnel : fallback pour dev
+    # _pending_states.add(state)  # Optional: fallback for dev
 
-    # Construit l'URL de redirection vers Microsoft Login
+    # Builds the redirect URL to Microsoft Login
     auth_url = _build_msal_app().get_authorization_request_url(
         scopes=SCOPES,  # Requested permissions
         state=state,  # CSRF security code
@@ -276,14 +276,14 @@ async def auth_callback(request: Request):
         "email": email,
     }
 
-    # Stocke l'utilisateur en session Starlette (fonctionne en production)
+    # Stores the user in the Starlette session (works in production)
     request.session["user"] = user
 
     # Optional: also generates a session token for the dev fallback
     session_token = str(uuid.uuid4())
     _user_sessions[session_token] = user
 
-    # Redirige vers la racine
+    # Redirects to the root
     response = RedirectResponse(url=f"/")
 
     # Commented-out code: storing the token in a secure cookie
@@ -362,7 +362,7 @@ async def logout(request: Request):
     response = RedirectResponse(
         f"{AUTHORITY}/oauth2/v2.0/logout?post_logout_redirect_uri={REDIRECT_URI.split('/auth')[0]}"
     )
-    # Supprime le cookie de session (dev fallback)
+    # Deletes the session cookie (dev fallback)
     response.delete_cookie("session_token")
     return response
 

@@ -1,4 +1,4 @@
-"""Gestion des roles utilisateurs."""
+"""Management of user roles."""
 
 import os
 import re
@@ -14,7 +14,7 @@ from typing import List
 
 router = APIRouter(tags=["API"], prefix="/api")
 
-# Regex de validation basique d'une adresse mail
+# Basic validation regex for an email address
 _EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 

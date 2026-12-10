@@ -1,4 +1,4 @@
-"""Administration des prompts LLM."""
+"""Administration of the LLM prompts."""
 
 from typing import Optional
 from fastapi import APIRouter, Form, Request
@@ -19,7 +19,7 @@ backend_router = APIRouter(tags=["Backend"], prefix="/backend")
 #   3. otherwise redirect to the home page.
 
 
-# ┌─ Pages : Gestion des prompts (admin only) ──────────────────────────┐
+# ┌─ Pages: Prompt management (admin only) ─────────────────────────────┐
 @backend_router.get("/prompts", response_class=HTMLResponse)
 def backend_prompts(request: Request, session: SessionDep):
     """Page listing every prompt + the surveys that use them."""

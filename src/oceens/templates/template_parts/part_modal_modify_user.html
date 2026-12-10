@@ -125,11 +125,11 @@
     }
 
     /* ════════════════════════════════════════
-   SECTION FILIÈRES RP-RM
+   RP-RM PROGRAMMES SECTION
    ════════════════════════════════════════ */
     .rprm-formations-section {
         display: none;
-        /* caché par défaut */
+        /* hidden by default */
         margin-top: 4px;
         padding-top: 16px;
         border-top: 1px solid var(--border);
@@ -138,7 +138,7 @@
 
     .rprm-formations-section.visible {
         display: block;
-        /* affiché quand RP-RM sélectionné */
+        /* shown when RP-RM is selected */
     }
 
     @keyframes fadeInDown {
@@ -351,7 +351,7 @@
                 </div>
             </div>
 
-            <!-- Section campus Direction de campus -->
+            <!-- Campus section for the campus manager -->
             <div class="rprm-formations-section" id="campus-manager-campuses-section">
                 <div class="rprm-section-title">Campus associés à la direction</div>
 
@@ -395,7 +395,7 @@
     var selectedCampuses = []; // campuses chosen for the campus manager being edited
 
 
-    // ── Ouvrir la modale ────────────────────────────
+    // ── Open the modal ──────────────────────────────
     function openUsrModal(userId) {
         var users = {{ users | tojson | safe
     }};
@@ -579,7 +579,7 @@
 
 
 
-    // ── Fermer la modale ────────────────────────────
+    // ── Close the modal ─────────────────────────────
     function closeUsrModal() {
         document.getElementById('modal-usr-overlay').classList.remove('open');
         editingUserId = null;

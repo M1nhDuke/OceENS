@@ -146,7 +146,7 @@ async def lifespan(app: FastAPI):
     # Stop the daemon cleanly when the application shuts down
     if daemon_process is not None:
         logger.info("Arrêt du daemon de synthèses...")
-        daemon_process.terminate()  # SIGTERM : le daemon quitte sa boucle
+        daemon_process.terminate()  # SIGTERM: the daemon leaves its loop
         try:
             daemon_process.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -184,7 +184,7 @@ def create_app():
     app.add_middleware(
         SessionMiddleware,
         secret_key=SECRET_KEY,
-        # En mode dev, le cookie doit passer en http://localhost
+        # In dev mode, the cookie must work over http://localhost
         https_only=AUTH_MODE != "dev",
         same_site="lax",
     )

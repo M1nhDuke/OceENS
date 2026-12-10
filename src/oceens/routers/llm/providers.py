@@ -1,4 +1,4 @@
-﻿"""Administration des fournisseurs LLM."""
+﻿"""Administration of the LLM providers."""
 
 import os
 from fastapi import APIRouter, Form, Request
@@ -69,7 +69,7 @@ def backend_providers(request: Request, session: SessionDep):
         provider_data.append({
             "provider": provider,  # L'objet fournisseur complet
             "key_present": key_present,  # Boolean: key present or not
-            "prompt_count": prompt_count,  # Nombre: combien de prompts l'utilisent
+            "prompt_count": prompt_count,  # Number: how many prompts use it
         })
 
     # 6. Return the HTML template with the data
@@ -81,7 +81,7 @@ def backend_providers(request: Request, session: SessionDep):
 
 @backend_router.get("/providers/new", response_class=HTMLResponse)
 def backend_provider_new(request: Request, session: SessionDep):
-    """Formulaire de crÃ©ation d'un nouveau fournisseur."""
+    """Creation form for a new provider."""
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
@@ -102,7 +102,7 @@ def backend_provider_new(request: Request, session: SessionDep):
     })
 
 
-# Whitelist pour api_key_env
+# Whitelist for api_key_env
 ALLOWED_API_KEY_PATTERNS = ("LLM_", "_API_KEY")
 
 
@@ -146,8 +146,8 @@ def _validate_api_key_env(value: str) -> tuple[bool, str]:
 def create_provider(
     request: Request,
     session: SessionDep,
-    name: str = Form(...),  # LibellÃ© du fournisseur (ex: "OpenAI")
-    api_type: str = Form(...),  # Type: "ollama", "openai", ou "anthropic"
+    name: str = Form(...),  # Provider label (e.g. "OpenAI")
+    api_type: str = Form(...),  # Type: "ollama", "openai", or "anthropic"
     base_url: str = Form(...),  # URL racine (ex: https://api.openai.com)
     api_key_env: str = Form(...),  # Nom var env (ex: OPENAI_API_KEY)
     default_model: str = Form(""),  # Default model (optional)
@@ -175,7 +175,7 @@ def create_provider(
     ).first()
     roles = roles_query.split(",") if roles_query else ["student"]
 
-    # VÃ©rifier admin - sinon refuser avec 403 (Forbidden)
+    # Check admin - otherwise refuse with 403 (Forbidden)
     if "admin" not in roles:
         return RedirectResponse(url="/", status_code=403)
 
@@ -216,7 +216,7 @@ def create_provider(
     )
     # Add to the session and commit
     session.add(provider)
-    session.commit()  # Persister en base
+    session.commit()  # Save in the database
 
     # 5. REDIRECT
     # 303 redirect (See Other) to the list with a success parameter
@@ -231,7 +231,7 @@ def backend_provider_edit(request: Request, provider_id: int, session: SessionDe
     Reuses the same template as creation, but passes it the
     provider to edit (the template then switches to edit mode).
     """
-    # 1. AUTHENTIFICATION + contrÃ´le admin
+    # 1. AUTHENTICATION + admin check
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
@@ -265,8 +265,8 @@ def update_provider(
     request: Request,
     provider_id: int,
     session: SessionDep,
-    name: str = Form(...),  # LibellÃ© du fournisseur (ex: "OpenAI")
-    api_type: str = Form(...),  # Type: "ollama", "openai", ou "anthropic"
+    name: str = Form(...),  # Provider label (e.g. "OpenAI")
+    api_type: str = Form(...),  # Type: "ollama", "openai", or "anthropic"
     base_url: str = Form(...),  # URL racine (ex: https://api.openai.com)
     api_key_env: str = Form(...),  # Nom var env (ex: OPENAI_API_KEY)
     default_model: str = Form(""),  # Default model (optional)
@@ -294,11 +294,11 @@ def update_provider(
     ).first()
     roles = roles_query.split(",") if roles_query else ["student"]
 
-    # VÃ©rifier admin - sinon refuser avec 403 (Forbidden)
+    # Check admin - otherwise refuse with 403 (Forbidden)
     if "admin" not in roles:
         return RedirectResponse(url="/", status_code=403)
 
-    # 2. Charger le fournisseur Ã  modifier
+    # 2. Load the provider to edit
     provider = session.get(LLMProvider, provider_id)
     if not provider:
         return RedirectResponse(
@@ -329,15 +329,15 @@ def update_provider(
             "error": f"Un autre fournisseur nommÃ© '{name}' existe dÃ©jÃ ",
         }, status_code=400)
 
-    # 5. MISE Ã€ JOUR des champs
+    # 5. UPDATE the fields
     provider.name = name
     provider.api_type = api_type
-    provider.base_url = base_url.rstrip("/")  # Normalisation: enlever le / final
+    provider.base_url = base_url.rstrip("/")  # Normalisation: remove the trailing /
     provider.api_key_env = api_key_env
     provider.default_model = default_model if default_model else None
     provider.is_active = is_active
     session.add(provider)
-    session.commit()  # Persister les modifications
+    session.commit()  # Save the changes
 
     # 6. REDIRECT to the list with a success message
     return RedirectResponse(url="/backend/providers?success=updated", status_code=303)
@@ -351,7 +351,7 @@ def delete_provider(request: Request, provider_id: int, session: SessionDep):
     deletion is refused as long as at least one prompt points at this
     provider, so as not to break those prompts' configuration.
     """
-    # 1. AUTHENTIFICATION + contrÃ´le admin
+    # 1. AUTHENTICATION + admin check
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
@@ -406,7 +406,7 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
     announced explicitly — it is precisely the information the administrator
     needs, and it reveals no secret.
     """
-    # 1. AUTHENTIFICATION + contrÃ´le admin
+    # 1. AUTHENTICATION + admin check
     user = get_current_user(request)
     if not user:
         return JSONResponse({"ok": False, "error": "Non authentifiÃ©."}, status_code=401)
@@ -421,7 +421,7 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
     if "admin" not in roles:
         return JSONResponse({"ok": False, "error": "AccÃ¨s refusÃ©."}, status_code=403)
 
-    # 2. Charger le fournisseur
+    # 2. Load the provider
     provider = session.get(LLMProvider, provider_id)
     if not provider:
         return JSONResponse({"ok": False, "error": "Fournisseur introuvable."}, status_code=404)
@@ -430,13 +430,13 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
     try:
         models = list_models(provider)
     except LLMConfigError as error:
-        # Mauvaise config (clÃ© absente/non autorisÃ©e, type d'API inconnu)
+        # Bad config (key missing/not allowed, unknown API type)
         logger.warning("Test fournisseur %s : config invalide : %s", provider.name, error)
         return JSONResponse(
             {"ok": False, "error": "Configuration invalide (voir les logs serveur)."}
         )
     except RequestException as error:
-        # Serveur injoignable, timeout, rÃ©ponse HTTP en erreur
+        # Server unreachable, timeout, HTTP error response
         logger.warning("Test fournisseur %s : serveur injoignable : %s", provider.name, error)
         return JSONResponse(
             {"ok": False, "error": "Serveur injoignable (voir les logs serveur)."}
