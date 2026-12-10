@@ -1,22 +1,22 @@
-"""Client LLM multi-fournisseur utilisé par la génération des synthèses.
+"""Multi-provider LLM client used to generate the summaries.
 
-Ce module isole tout ce qui touche au dialogue HTTP avec un serveur de modèle
-de langage. Le daemon ne connaît plus ni URL, ni format de payload, ni schéma
-de réponse : il passe un `LLMProvider` et récupère un triplet normalisé.
+This module isolates everything to do with the HTTP dialogue with a language model
+server. The daemon no longer knows any URL, payload format or response
+schema: it passes an `LLMProvider` and gets back a normalised triple.
 
-Trois adaptateurs sont fournis :
+Three adapters are provided:
 
-- ``ollama``    : l'API du serveur local de l'école (comportement historique) ;
-- ``openai``    : ``/v1/chat/completions``, couvre aussi les endpoints
-                  compatibles OpenAI (vLLM, Groq, Mistral, LM Studio) ;
+- ``ollama``    : the API of the school's local server (historical behaviour);
+- ``openai``    : ``/v1/chat/completions``, also covers
+                  OpenAI-compatible endpoints (vLLM, Groq, Mistral, LM Studio);
 - ``anthropic`` : ``/v1/messages``.
 
-Règle non négociable : la clé d'API n'existe que dans l'environnement. Le
-fournisseur ne porte que le *nom* de la variable (`api_key_env`), et ce nom est
-validé contre une liste blanche avant toute résolution — sans quoi un
-administrateur pourrait pointer un fournisseur vers `SECRET_KEY` ou
-`ENTRA_CLIENT_SECRET` et faire partir le secret en en-tête d'autorisation vers
-un serveur tiers.
+Non-negotiable rule: the API key exists only in the environment. The
+provider carries only the *name* of the variable (`api_key_env`), and that name is
+validated against a whitelist before any resolution — otherwise an
+administrator could point a provider at `SECRET_KEY` or
+`ENTRA_CLIENT_SECRET` and send the secret, as an authorisation header, to
+a third-party server.
 """
 
 import logging
@@ -30,14 +30,14 @@ import requests
 logger = logging.getLogger("uvicorn.error")
 
 
-# Types d'API reconnus. Toute valeur hors de cette liste est refusée à la
-# création d'un fournisseur comme à l'appel.
+# Recognised API types. Any value outside this list is refused both when
+# creating a provider and at call time.
 API_TYPES = ("ollama", "openai", "anthropic")
 
 # Noms de variables d'environnement acceptables pour `api_key_env`.
 _API_KEY_ENV_PATTERN = re.compile(r"^(LLM_[A-Z0-9_]+|[A-Z0-9_]+_API_KEY)$")
 
-# Refus explicite, même si le motif ci-dessus venait à s'élargir.
+# Explicit refusal, even if the pattern above were ever widened.
 _API_KEY_ENV_DENIED = frozenset(
     {
         "SECRET_KEY",
@@ -52,28 +52,28 @@ _API_KEY_ENV_DENIED = frozenset(
 DEFAULT_TIMEOUT = 120
 DEFAULT_SEED = 42
 
-# Anthropic impose `max_tokens`. Les synthèses de verbatims sont courtes ;
-# 4096 laisse de la marge sans autoriser une réponse hors de proportion.
+# Anthropic requires `max_tokens`. Summaries of free-text answers are short;
+# 4096 leaves room without allowing a disproportionate answer.
 DEFAULT_MAX_TOKENS = 4096
 
 ANTHROPIC_VERSION = "2023-06-01"
 
-# Prompt et plafond du « ping » de génération (voir `ping_generation`) : il doit
-# coûter le strict minimum, sa réponse n'est jamais lue.
+# Prompt and cap of the generation "ping" (see `ping_generation`): it must
+# cost the bare minimum, its answer is never read.
 PING_PROMPT = "ping"
 PING_MAX_TOKENS = 1
 
-# En dessous de ce seuil, la durée mesurée côté client ne vient pas d'une
-# génération réelle : c'est une réponse servie par le cache. Calculer un débit
-# dessus afficherait des millions de tokens/s à l'utilisateur.
+# Below this threshold, the duration measured on the client side does not come from a
+# real generation: it is an answer served from the cache. Computing a throughput
+# from it would show the user millions of tokens/s.
 _MIN_DURATION_FOR_RATE = 0.05
 
 
 class LLMConfigError(Exception):
-    """Fournisseur mal configuré : type inconnu, clé absente ou non autorisée.
+    """Misconfigured provider: unknown type, key missing or not allowed.
 
-    Distinct d'un échec HTTP : il n'y a rien à réessayer, c'est la
-    configuration qu'il faut corriger.
+    Distinct from an HTTP failure: there is nothing to retry, it is the
+    configuration that must be fixed.
     """
 
 
@@ -81,11 +81,11 @@ class LLMConfigError(Exception):
 
 
 def is_allowed_api_key_env(name):
-    """Vrai si `name` est un nom de variable d'environnement acceptable.
+    """True if `name` is an acceptable environment variable name.
 
-    Utilisé à deux endroits : à la validation du formulaire d'administration et
-    juste avant la résolution de la clé. Les deux doivent appliquer exactement
-    la même règle, d'où la fonction unique.
+    Used in two places: when validating the administration form and
+    just before resolving the key. Both must apply exactly
+    the same rule, hence the single function.
     """
     if not name:
         return False
@@ -96,10 +96,10 @@ def is_allowed_api_key_env(name):
 
 
 def resolve_api_key(provider):
-    """Retourne la valeur de la clé du fournisseur, ou lève `LLMConfigError`.
+    """Returns the value of the provider's key, or raises `LLMConfigError`.
 
-    Un fournisseur sans `api_key_env` est accepté : certains serveurs Ollama
-    auto-hébergés n'exigent aucune authentification.
+    A provider without `api_key_env` is accepted: some self-hosted Ollama
+    servers require no authentication.
     """
     name = (provider.api_key_env or "").strip()
     if not name:
@@ -112,7 +112,7 @@ def resolve_api_key(provider):
 
     value = os.getenv(name)
     if not value:
-        # Le nom est journalisé, jamais la valeur.
+        # The name is logged, never the value.
         raise LLMConfigError(
             f"La variable d'environnement {name} est absente ou vide. "
             "Ajoutez-la au .env puis redémarrez le daemon."
@@ -121,11 +121,11 @@ def resolve_api_key(provider):
 
 
 def config_problems(provider):
-    """Liste ce qui fera échouer chaque appel au fournisseur, sans l'appeler.
+    """Lists what will make every call to the provider fail, without calling it.
 
-    Contrôle le type d'API et le nom de la variable de clé avec les règles des
-    appels eux-mêmes ; la présence de la clé, elle, relève de `has_api_key`.
-    Une liste vide ne garantit donc pas que le fournisseur répond.
+    Checks the API type and the key variable's name with the rules of the
+    calls themselves; whether the key is present is up to `has_api_key`.
+    An empty list therefore does not guarantee that the provider answers.
     """
     problems = []
     if provider.api_type not in API_TYPES:
@@ -143,9 +143,9 @@ def config_problems(provider):
 
 
 def has_api_key(provider):
-    """Indique si la clé du fournisseur est présente, sans révéler sa valeur.
+    """Says whether the provider's key is present, without revealing its value.
 
-    Alimente l'indicateur « clé présente / absente » de l'administration.
+    Feeds the admin's "key present / missing" indicator.
     """
     try:
         resolve_api_key(provider)
@@ -155,12 +155,12 @@ def has_api_key(provider):
 
 
 def _base(provider):
-    """Renvoie l'URL de base du fournisseur, sans slash final."""
+    """Returns the provider's base URL, without a trailing slash."""
     return (provider.base_url or "").rstrip("/")
 
 
 def _url(provider, path):
-    """Concatène base_url et chemin sans dupliquer un éventuel préfixe `/v1`."""
+    """Joins base_url and path without duplicating a possible `/v1` prefix."""
     base = _base(provider)
     if path.startswith("/v1/") and base.endswith("/v1"):
         path = path[3:]
@@ -176,7 +176,7 @@ def _check_api_type(provider):
 
 
 def _headers(provider):
-    """En-têtes d'authentification propres à chaque fournisseur."""
+    """Authentication headers specific to each provider."""
     _check_api_type(provider)
     key = resolve_api_key(provider)
     headers = {"Content-Type": "application/json"}
@@ -192,13 +192,13 @@ def _headers(provider):
 
 
 def _metadata(model, created_at, duration_s, eval_count, prompt_count=None):
-    """Forme normalisée des métadonnées, commune aux trois adaptateurs.
+    """Normalised form of the metadata, shared by the three adapters.
 
-    `eval_count` (tokens générés) et `prompt_count` (tokens consommés en
-    entrée) sont les deux compteurs facturés : les remonter séparément est ce
-    qui permet de calculer un coût, l'entrée et la sortie n'étant jamais au
-    même tarif. `None` quand le fournisseur ne les expose pas — un compteur
-    manquant doit rester visible, pas devenir un zéro trompeur.
+    `eval_count` (tokens generated) and `prompt_count` (tokens consumed as
+    input) are the two billed counters: reporting them separately is what
+    makes computing a cost possible, input and output never being at the
+    same price. `None` when the provider does not expose them — a missing
+    counter must stay visible, not become a misleading zero.
     """
     tokens_per_s = None
     if eval_count and duration_s and duration_s >= _MIN_DURATION_FOR_RATE:
@@ -215,10 +215,10 @@ def _metadata(model, created_at, duration_s, eval_count, prompt_count=None):
 
 
 def format_metadata_text(metadata):
-    """Rend les métadonnées sous la forme affichée à l'utilisateur.
+    """Renders the metadata in the form shown to the user.
 
-    Conserve le libellé historique produit par le daemon, en dégradant
-    proprement quand un fournisseur n'expose pas le compte de tokens.
+    Keeps the historical label the daemon produced, degrading
+    cleanly when a provider does not expose the token count.
     """
     model = metadata.get("model") or "modèle inconnu"
 
@@ -242,7 +242,7 @@ def format_metadata_text(metadata):
 
 
 def _parse_iso(value):
-    """Parse une date ISO 8601, en tolérant le suffixe `Z`."""
+    """Parses an ISO 8601 date, tolerating the `Z` suffix."""
     if not value:
         return None
     try:
@@ -252,11 +252,11 @@ def _parse_iso(value):
 
 
 def _error_metadata(response):
-    """Extrait le corps d'une réponse en erreur, pour le diagnostic.
+    """Extracts the body of an error response, for diagnosis.
 
-    Les fournisseurs renvoient un message utile ("invalid_api_key",
-    "model_not_found"…) : le perdre laisserait l'administrateur devant un
-    simple code HTTP.
+    Providers return a useful message ("invalid_api_key",
+    "model_not_found"…): losing it would leave the administrator facing a
+    bare HTTP code.
     """
     try:
         return response.json()
@@ -264,24 +264,24 @@ def _error_metadata(response):
         return {"body": (response.text or "")[:500]}
 
 
-# ─── Normalisation des erreurs de fournisseur ─────────────────────────────────
+# ─── Normalising provider errors ─────────────────────────────────────────────
 #
-# Chaque fournisseur signale ses pannes dans un format différent : le crédit
-# épuisé est un 429 `insufficient_quota` chez OpenAI, un 400 « Your credit
-# balance is too low » chez Anthropic. Stocker ce JSON brut dans
-# `Summary.metadata_text` laissait l'utilisateur devant une trace illisible,
-# alors que le problème — « il faut recharger le compte » — se règle en une
-# phrase. On classe donc l'erreur avant de l'écrire.
+# Each provider reports its failures in a different format: exhausted
+# credit is a 429 `insufficient_quota` at OpenAI, a 400 "Your credit
+# balance is too low" at Anthropic. Storing that raw JSON in
+# `Summary.metadata_text` left the user facing an unreadable trace,
+# while the problem — "the account needs topping up" — is solved in one
+# sentence. So we classify the error before writing it.
 
-ERROR_QUOTA = "quota"  # crédit épuisé / facturation : rien ne repassera seul
-ERROR_RATE_LIMIT = "rate_limit"  # débit dépassé : transitoire, réessayable
-ERROR_AUTH = "auth"  # clé refusée
-ERROR_MODEL = "model"  # modèle inconnu du fournisseur
-ERROR_SERVER = "server"  # panne côté fournisseur
+ERROR_QUOTA = "quota"  # exhausted credit / billing: nothing will clear on its own
+ERROR_RATE_LIMIT = "rate_limit"  # rate exceeded: transient, can be retried
+ERROR_AUTH = "auth"  # key refused
+ERROR_MODEL = "model"  # model unknown to the provider
+ERROR_SERVER = "server"  # outage on the provider's side
 ERROR_UNKNOWN = "unknown"
 
-# Résumé court par catégorie, réutilisable partout (synthèses, test de
-# connexion). Le détail renvoyé par le fournisseur s'y ajoute quand il existe.
+# Short summary per category, reusable everywhere (summaries, connection
+# test). The detail returned by the provider is appended when it exists.
 ERROR_LABELS = {
     ERROR_QUOTA: (
         "⚠️ Crédit ou quota épuisé chez le fournisseur : la clé est valide mais "
@@ -303,9 +303,9 @@ ERROR_LABELS = {
     ERROR_UNKNOWN: "Échec de l'appel au fournisseur.",
 }
 
-# Repérage du crédit épuisé dans le code/type d'erreur puis, à défaut, dans le
-# message. Deux passes séparées car un message de limite de débit mentionne
-# parfois le mot « quota » sans que le compte soit à sec.
+# Detecting exhausted credit in the error code/type and then, failing that, in the
+# message. Two separate passes because a rate-limit message
+# sometimes mentions the word "quota" without the account being empty.
 _QUOTA_CODES = ("insufficient_quota", "billing", "payment", "credit", "quota")
 _QUOTA_MESSAGE = re.compile(
     r"credit balance|insufficient (quota|funds|credit)|exceeded your current quota"
@@ -316,17 +316,17 @@ _RATE_LIMIT_CODES = ("rate_limit", "too_many_requests", "overloaded")
 _AUTH_CODES = ("invalid_api_key", "authentication", "permission", "unauthorized")
 _MODEL_CODES = ("model_not_found", "not_found", "does not exist", "unknown model")
 
-# Au-delà, le détail du fournisseur encombre l'affichage sans aider.
+# Beyond this, the provider's detail clutters the display without helping.
 _DETAIL_MAX_LENGTH = 200
 
 
 def _error_fields(payload):
-    """Extrait `(code, message)` d'un corps d'erreur, quel qu'en soit le format.
+    """Extracts `(code, message)` from an error body, whatever its format.
 
-    Formats rencontrés : ``{"error": {"code"|"type", "message"}}`` (OpenAI,
+    Formats seen: ``{"error": {"code"|"type", "message"}}`` (OpenAI,
     Groq, Anthropic), ``{"error": "..."}`` (Ollama), ``{"message": "..."}``
-    (Mistral), ``{"detail": "..."}`` (vLLM), et le ``{"body": "..."}`` produit
-    par `_error_metadata` quand la réponse n'est même pas du JSON.
+    (Mistral), ``{"detail": "..."}`` (vLLM), and the ``{"body": "..."}`` produced
+    by `_error_metadata` when the response is not even JSON.
     """
     if not isinstance(payload, dict):
         return "", str(payload or "")
@@ -341,7 +341,7 @@ def _error_fields(payload):
         code, message = "", ""
 
     if not message:
-        # Certains fournisseurs (Anthropic) portent le type à la racine.
+        # Some providers (Anthropic) carry the type at the root.
         message = payload.get("message") or payload.get("detail") or payload.get("body") or ""
     if not code:
         code = payload.get("type") or payload.get("code") or ""
@@ -350,18 +350,18 @@ def _error_fields(payload):
 
 
 def classify_error(status_code, payload):
-    """Range une réponse en erreur dans l'une des catégories `ERROR_*`.
+    """Puts an error response into one of the `ERROR_*` categories.
 
-    Le code HTTP seul ne suffit pas : OpenAI renvoie 429 aussi bien pour un
-    débit dépassé (transitoire) que pour un crédit épuisé (bloquant), et
-    Anthropic annonce le crédit épuisé en 400. On regarde donc d'abord ce que
-    dit le corps de la réponse, le code HTTP ne servant que de repli.
+    The HTTP code alone is not enough: OpenAI returns 429 both for an
+    exceeded rate (transient) and for exhausted credit (blocking), and
+    Anthropic announces exhausted credit as a 400. So we look first at what
+    the response body says, the HTTP code serving only as a fallback.
     """
     code, message = _error_fields(payload)
     code_lower = code.lower()
 
-    # Débit avant quota : « rate_limit » est explicite, alors qu'un message de
-    # limite de débit peut mentionner le mot « quota » au passage.
+    # Rate before quota: "rate_limit" is explicit, whereas a rate-limit
+    # message may mention the word "quota" in passing.
     if any(needle in code_lower for needle in _RATE_LIMIT_CODES):
         return ERROR_RATE_LIMIT
 
@@ -369,7 +369,7 @@ def classify_error(status_code, payload):
         return ERROR_QUOTA
     if _QUOTA_MESSAGE.search(message):
         return ERROR_QUOTA
-    # 402 Payment Required : sans ambiguïté, quel que soit le corps.
+    # 402 Payment Required: unambiguous, whatever the body.
     if status_code == 402:
         return ERROR_QUOTA
 
@@ -386,10 +386,10 @@ def classify_error(status_code, payload):
 
 
 def format_error_text(provider, model, status_code, payload):
-    """Rend une erreur de génération sous forme lisible, pour `metadata_text`.
+    """Renders a generation error in readable form, for `metadata_text`.
 
-    Le JSON brut du fournisseur reste destiné aux logs ; ce qui est stocké en
-    base et relu par un responsable doit dire quoi faire.
+    The provider's raw JSON is meant for the logs; what is stored in the
+    database and read back by a manager must say what to do.
     """
     kind = classify_error(status_code, payload)
     text = f"{ERROR_LABELS[kind]} (fournisseur {provider.name}"
@@ -400,7 +400,7 @@ def format_error_text(provider, model, status_code, payload):
     text += ")"
 
     _, detail = _error_fields(payload)
-    detail = " ".join(detail.split())  # une erreur multiligne tient sur une ligne
+    detail = " ".join(detail.split())  # a multi-line error fits on one line
     if detail:
         if len(detail) > _DETAIL_MAX_LENGTH:
             detail = detail[:_DETAIL_MAX_LENGTH].rstrip() + "…"
@@ -410,10 +410,10 @@ def format_error_text(provider, model, status_code, payload):
 
 
 def _post(provider, path, payload, session, timeout):
-    """POST commun aux trois adaptateurs, avec chronométrage côté client.
+    """POST shared by the three adapters, timed on the client side.
 
-    Le chronomètre sert de repli quand le fournisseur n'expose pas de durée
-    (OpenAI et Anthropic) : mieux vaut une durée mesurée qu'un débit inventé.
+    The timer serves as a fallback when the provider exposes no duration
+    (OpenAI and Anthropic): a measured duration is better than an invented throughput.
     """
     http = session or requests
     started = time.monotonic()
@@ -426,17 +426,17 @@ def _post(provider, path, payload, session, timeout):
     return response, time.monotonic() - started
 
 
-# ─── Adaptateurs : vérification du modèle ─────────────────────────────────────
+# ─── Adapters: model check ──────────────────────────────────────────────────
 
 
 def _list_models(provider, session):
-    """Retourne la liste des identifiants de modèles exposés par le fournisseur."""
+    """Returns the list of model identifiers the provider exposes."""
     http = session or requests
 
     if provider.api_type == "ollama":
         path, extract = "/api/tags", lambda d: [m["name"] for m in d.get("models", [])]
     else:
-        # OpenAI et Anthropic exposent tous deux GET /v1/models -> {"data": [...]}
+        # OpenAI and Anthropic both expose GET /v1/models -> {"data": [...]}
         path, extract = "/v1/models", lambda d: [m["id"] for m in d.get("data", [])]
 
     response = http.get(_url(provider, path), headers=_headers(provider), timeout=30)
@@ -445,23 +445,23 @@ def _list_models(provider, session):
 
 
 def list_models(provider, session=None):
-    """Retourne la liste des modèles exposés par le fournisseur (test de connexion).
+    """Returns the list of models the provider exposes (connection test).
 
-    Wrapper public de `_list_models` : valide d'abord le type d'API. Sert au
-    bouton « Tester la connexion » de l'administration, qui vérifie ainsi que
-    l'URL et la clé du fournisseur répondent. Lève `LLMConfigError` si mal
-    configuré, laisse remonter les exceptions `requests` si serveur injoignable.
+    Public wrapper of `_list_models`: validates the API type first. Used by the
+    admin's "Test connection" button, which checks in this way that
+    the provider's URL and key answer. Raises `LLMConfigError` if
+    misconfigured, lets `requests` exceptions propagate if the server is unreachable.
     """
     _check_api_type(provider)
     return _list_models(provider, session)
 
 
 def check_model(provider, model, session=None):
-    """Vrai si `model` est disponible chez `provider`.
+    """True if `model` is available at `provider`.
 
-    Lève `LLMConfigError` si le fournisseur est mal configuré, et laisse
-    remonter les exceptions `requests` en cas de serveur injoignable : ces deux
-    situations doivent être distinguées par l'appelant.
+    Raises `LLMConfigError` if the provider is misconfigured, and lets
+    `requests` exceptions propagate if the server is unreachable: these two
+    situations must be told apart by the caller.
     """
     _check_api_type(provider)
     available = _list_models(provider, session)
@@ -478,7 +478,7 @@ def check_model(provider, model, session=None):
     return False
 
 
-# ─── Adaptateurs : génération ─────────────────────────────────────────────────
+# ─── Adapters: generation ───────────────────────────────────────────────────
 
 
 def _ask_ollama(provider, model, prompt, session, timeout, seed, max_tokens):
@@ -497,7 +497,7 @@ def _ask_ollama(provider, model, prompt, session, timeout, seed, max_tokens):
         return None, _error_metadata(response), response.status_code
 
     data = response.json()
-    # `context` est le vecteur d'état du modèle : volumineux et inutile ici.
+    # `context` is the model's state vector: large and useless here.
     data.pop("context", None)
 
     text = data.get("response")
@@ -517,9 +517,9 @@ def _ask_ollama(provider, model, prompt, session, timeout, seed, max_tokens):
         eval_count=eval_count,
         prompt_count=data.get("prompt_eval_count"),
     )
-    # Le débit d'Ollama se calcule sur la seule phase de génération, pas sur la
-    # durée totale : on écrase la valeur par défaut quand l'info est présente.
-    # Cette durée vient du serveur, elle reste donc juste même servie du cache.
+    # Ollama's throughput is computed on the generation phase alone, not on the
+    # total duration: we overwrite the default value when the info is present.
+    # This duration comes from the server, so it stays correct even when served from the cache.
     if eval_count and eval_duration:
         metadata["tokens_per_s"] = eval_count / (eval_duration / 1_000_000_000)
 
@@ -527,11 +527,11 @@ def _ask_ollama(provider, model, prompt, session, timeout, seed, max_tokens):
 
 
 def _ask_openai(provider, model, prompt, session, timeout, seed, max_tokens):
-    # Certains fournisseurs compatibles OpenAI (Mistral notamment) valident le
-    # corps de la requête de façon stricte et renvoient un 422 pour tout champ
-    # hors schéma, dont `seed`. Comme pour Anthropic ci-dessous, on ne l'envoie
-    # donc pas : ce n'est qu'un confort de reproductibilité, jamais une garantie
-    # exploitée ailleurs dans l'application.
+    # Some OpenAI-compatible providers (Mistral in particular) validate the
+    # request body strictly and return a 422 for any field
+    # outside the schema, `seed` included. As for Anthropic below, we therefore do not
+    # send it: it is only a reproducibility convenience, never a guarantee
+    # relied on elsewhere in the application.
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
@@ -569,8 +569,8 @@ def _ask_openai(provider, model, prompt, session, timeout, seed, max_tokens):
 
 
 def _ask_anthropic(provider, model, prompt, session, timeout, seed, max_tokens):
-    # Anthropic n'expose pas de paramètre `seed` : la reproductibilité est
-    # approchée par température nulle.
+    # Anthropic exposes no `seed` parameter: reproducibility is
+    # approximated with zero temperature.
     payload = {
         "model": model,
         "max_tokens": max_tokens or DEFAULT_MAX_TOKENS,
@@ -615,15 +615,15 @@ def ask_model(
     seed=DEFAULT_SEED,
     max_tokens=None,
 ):
-    """Interroge le fournisseur et retourne `(texte, métadonnées, code HTTP)`.
+    """Queries the provider and returns `(text, metadata, HTTP code)`.
 
-    `texte` vaut `None` quand la génération a échoué ; `métadonnées` contient
-    alors la réponse brute du fournisseur, utile au diagnostic. Lève
-    `LLMConfigError` si le fournisseur est mal configuré.
+    `text` is `None` when generation failed; `metadata` then holds
+    the provider's raw response, useful for diagnosis. Raises
+    `LLMConfigError` if the provider is misconfigured.
 
-    `max_tokens` plafonne la réponse. Les synthèses le laissent à `None` (pas
-    de limite hors celle qu'Anthropic impose) ; seul le ping de `ping_generation`
-    s'en sert pour ne payer qu'un token.
+    `max_tokens` caps the answer. Summaries leave it at `None` (no
+    limit besides the one Anthropic imposes); only `ping_generation`'s ping
+    uses it, to pay for a single token.
     """
     _check_api_type(provider)
     return _ADAPTERS[provider.api_type](
@@ -632,16 +632,16 @@ def ask_model(
 
 
 def ping_generation(provider, model, session=None, timeout=30):
-    """Vérifie que le compte peut réellement *générer*, pas seulement répondre.
+    """Checks that the account can really *generate*, not just answer.
 
-    `list_models` ne suffit pas à valider un fournisseur : chez OpenAI comme
-    chez Anthropic, la liste des modèles répond encore normalement avec un
-    solde à zéro. Seul un appel de génération fait apparaître le crédit épuisé
-    — d'où ce ping d'un token, dont la réponse n'est jamais lue.
+    `list_models` is not enough to validate a provider: at OpenAI as
+    at Anthropic, the model list still answers normally with a
+    zero balance. Only a generation call reveals exhausted credit
+    — hence this one-token ping, whose answer is never read.
 
-    Retourne `(ok, kind, message)` : `kind` et `message` valent `None` en cas de
-    succès, sinon `kind` est l'une des constantes `ERROR_*` et `message` le
-    texte lisible correspondant.
+    Returns `(ok, kind, message)`: `kind` and `message` are `None` on
+    success, otherwise `kind` is one of the `ERROR_*` constants and `message` the
+    matching readable text.
     """
     _check_api_type(provider)
     _, payload, status_code = ask_model(
@@ -653,8 +653,8 @@ def ping_generation(provider, model, session=None, timeout=30):
         max_tokens=PING_MAX_TOKENS,
     )
 
-    # Une réponse vide mais en 200 suffit : la génération est autorisée, c'est
-    # tout ce que ce ping cherche à établir.
+    # An empty answer with a 200 is enough: generation is allowed, which is
+    # all this ping tries to establish.
     if status_code == 200:
         return True, None, None
 
@@ -663,11 +663,11 @@ def ping_generation(provider, model, session=None, timeout=30):
 
 
 def build_cache_session(path="cache_llm.db"):
-    """Construit la session HTTP mise en cache utilisée par le daemon.
+    """Builds the cached HTTP session the daemon uses.
 
-    `match_headers=True` fait entrer les en-têtes d'authentification dans la
-    clé de cache : deux fournisseurs distincts partageant une même URL ne se
-    marchent donc pas dessus.
+    `match_headers=True` puts the authentication headers into the
+    cache key: two distinct providers sharing the same URL therefore do not
+    step on each other.
     """
     import requests_cache
 

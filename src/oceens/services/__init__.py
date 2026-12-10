@@ -1,1 +1,1 @@
-"""Logique métier : agrégations, export CSV, client LLM, coûts, réglages."""
+"""Business logic: aggregations, CSV export, LLM client, costs, settings."""

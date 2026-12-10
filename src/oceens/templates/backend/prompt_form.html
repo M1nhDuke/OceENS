@@ -50,7 +50,7 @@
                 <div class="form-group">
                     <label for="provider_id">Fournisseur LLM</label>
                     <select id="provider_id" name="provider_id">
-                        {# Option vide = repli sur le fournisseur par défaut (Ollama EPF) #}
+                        {# Empty option = falls back to the default provider (Ollama EPF) #}
                         <option value="">Par défaut (Ollama EPF)</option>
                         {% for provider in providers %}
                         <option value="{{ provider.provider_id }}"

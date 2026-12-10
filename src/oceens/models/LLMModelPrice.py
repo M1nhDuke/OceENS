@@ -5,30 +5,30 @@ from sqlmodel import Field, SQLModel
 
 
 class LLMModelPrice(SQLModel, table=True):
-    """Tarif d'un modèle LLM. Tous les montants sont **en euros**.
+    """Price of an LLM model. All amounts are **in euros**.
 
-    Les tarifs changent sans prévenir et chaque école peut ajouter son propre
-    fournisseur : les garder en base plutôt qu'en dur dans le code évite une
-    livraison à chaque évolution de grille tarifaire.
+    Prices change without notice and each school can add its own
+    provider: keeping them in the database rather than hard-coded avoids a
+    release every time a price list changes.
 
-    Deux composantes, additionnées :
+    Two components, added together:
 
-    - un **forfait par génération** (`flat_cost_min` / `flat_cost_max`), pour
-      les modèles dont le coût ne se mesure pas au token. Le LLM auto-hébergé
-      de l'école entre dans ce cas : GPU, électricité et amortissement du
-      serveur, ramenés à un appel, coûtent 2 à 5 centimes « tout inclus ». Ce
-      n'est donc pas gratuit, contrairement à ce qu'on suppose spontanément
-      d'un service auto-hébergé ;
-    - un **prix au million de tokens**, pour les fournisseurs commerciaux qui
-      facturent à la consommation.
+    - a **flat fee per generation** (`flat_cost_min` / `flat_cost_max`), for
+      models whose cost is not measured per token. The school's self-hosted LLM
+      falls into this case: GPU, electricity and server
+      depreciation, brought down to one call, cost 2 to 5 cents "all included". So it
+      is not free, contrary to what one naturally assumes
+      of a self-hosted service;
+    - a **price per million tokens**, for commercial providers that
+      bill by usage.
 
-    Le forfait est une *fourchette* parce que l'information de départ en est
-    une. Écraser « 2 à 5 centimes » en une moyenne afficherait une précision
-    que la mesure n'a pas. Un tarif exact se saisit avec min = max.
+    The flat fee is a *range* because the starting information is
+    one. Squashing "2 to 5 cents" into an average would show a precision
+    the measurement does not have. An exact price is entered with min = max.
 
-    Un modèle sans ligne ici n'est pas une erreur : le coût est marqué « non
-    calculable » plutôt qu'estimé au hasard. Un tarif faux serait pire qu'un
-    tarif absent, puisqu'il serait affiché comme un montant réel.
+    A model with no row here is not an error: the cost is marked "not
+    computable" rather than guessed at random. A wrong price would be worse than a
+    missing one, since it would be shown as a real amount.
     """
 
     __tablename__ = "llm_model_prices"
@@ -38,9 +38,9 @@ class LLMModelPrice(SQLModel, table=True):
         sa_column=Column("price_id", Integer, primary_key=True, autoincrement=True),
     )
 
-    # Fournisseur concerné. NULL = tarif générique, appliqué à ce nom de modèle
-    # quel que soit le fournisseur (utile pour les endpoints compatibles OpenAI
-    # qui servent le même modèle sous le même nom).
+    # Provider concerned. NULL = generic price, applied to this model name
+    # whatever the provider (useful for OpenAI-compatible endpoints
+    # that serve the same model under the same name).
     provider_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -51,12 +51,12 @@ class LLMModelPrice(SQLModel, table=True):
         ),
     )
 
-    # Identifiant du modèle tel qu'envoyé au fournisseur (ex. "claude-opus-5").
+    # Model identifier as sent to the provider (e.g. "claude-opus-5").
     model: Optional[str] = Field(sa_column=Column("model", String, nullable=False))
 
-    # Forfait par génération, en euros. Fourchette basse et haute : min == max
-    # quand le coût est connu exactement, min == max == 0 pour un modèle
-    # facturé uniquement à la consommation.
+    # Flat fee per generation, in euros. Low and high bound: min == max
+    # when the cost is known exactly, min == max == 0 for a model
+    # billed only by usage.
     flat_cost_min: float = Field(
         default=0.0,
         sa_column=Column("flat_cost_min", Float, nullable=False, default=0.0),
@@ -67,11 +67,11 @@ class LLMModelPrice(SQLModel, table=True):
         sa_column=Column("flat_cost_max", Float, nullable=False, default=0.0),
     )
 
-    # Prix en euros par million de tokens. Les fournisseurs publient en dollars
-    # par million : le million est conservé comme unité de saisie (diviser à
-    # la saisie inviterait l'erreur de trois zéros), mais la conversion en
-    # euros est faite au moment de l'enregistrement, pour que tous les montants
-    # de l'application soient dans la même devise.
+    # Price in euros per million tokens. Providers publish in dollars
+    # per million: the million is kept as the entry unit (dividing at
+    # entry would invite a three-zeros mistake), but the conversion to
+    # euros is done when saving, so that every amount
+    # in the application is in the same currency.
     input_price_per_mtok: float = Field(
         default=0.0,
         sa_column=Column("input_price_per_mtok", Float, nullable=False, default=0.0),
@@ -82,5 +82,5 @@ class LLMModelPrice(SQLModel, table=True):
         sa_column=Column("output_price_per_mtok", Float, nullable=False, default=0.0),
     )
 
-    # Commentaire libre (date de relevé du tarif, palier, lien vers la grille).
+    # Free comment (date the price was read, tier, link to the price list).
     note: Optional[str] = Field(default=None, sa_column=Column("note", String))

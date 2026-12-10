@@ -5,16 +5,16 @@ from sqlmodel import Field, SQLModel
 
 
 class Setting(SQLModel, table=True):
-    """Réglage applicatif modifiable depuis l'administration, en clé/valeur.
+    """Application setting editable from the admin, as key/value.
 
-    Introduit pour le taux de change dollar → euro : les fournisseurs publient
-    leurs tarifs en dollars, l'application affiche des euros, et le taux ne
-    peut être ni codé en dur (il bouge) ni deviné à l'exécution (aucun appel
-    réseau sortant n'est souhaitable au démarrage).
+    Introduced for the dollar → euro exchange rate: providers publish
+    their prices in dollars, the application shows euros, and the rate
+    can neither be hard-coded (it moves) nor guessed at runtime (no outgoing
+    network call is desirable at startup).
 
-    Volontairement générique et minimal : une table de réglages évite d'ajouter
-    une colonne à une table métier chaque fois qu'un paramètre apparaît. La
-    valeur est stockée en texte, chaque appelant sachant la relire dans son
+    Deliberately generic and minimal: a settings table avoids adding
+    a column to a business table every time a parameter appears. The
+    value is stored as text, each caller knowing how to read it back in its
     type.
     """
 
@@ -26,7 +26,7 @@ class Setting(SQLModel, table=True):
 
     value: Optional[str] = Field(default=None, sa_column=Column("value", String))
 
-    # À quoi sert ce réglage, affiché à côté du champ de saisie.
+    # What this setting is for, shown next to the input field.
     description: Optional[str] = Field(
         default=None, sa_column=Column("description", String)
     )

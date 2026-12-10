@@ -22,7 +22,7 @@
         }
     }
 
-    // ─── Fichier : validation et stockage ────────────────
+    // ─── File: validation and storage ───────────────────
     function handleFile(file) {
         if (!file.name.toLowerCase().endsWith('.xlsx')) {
             showNotification('Format invalide. Seuls les fichiers .xlsx sont acceptés.', 'error');
@@ -74,17 +74,17 @@
         const fileInput = document.getElementById(studentFileInputId);
         if (!dropzone || !fileInput) return;
 
-        // Empêcher le clic sur l'input de remonter au dropzone (cause du double-open)
+        // Stop a click on the input from bubbling up to the dropzone (cause of the double-open)
         fileInput.addEventListener('click', (e) => e.stopPropagation());
 
-        // Clic sur la zone → ouvrir le sélecteur de fichier
+        // Click on the area → open the file picker
         dropzone.addEventListener('click', (e) => {
-            // Ne pas re-déclencher si le clic vient déjà de l'input
+            // Do not re-trigger if the click already comes from the input
             if (e.target === fileInput) return;
             fileInput.click();
         });
 
-        // Sélection via l'input
+        // Selection through the input
         fileInput.addEventListener('change', (e) => {
             if (e.target.files && e.target.files[0]) {
                 handleFile(e.target.files[0]);

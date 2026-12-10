@@ -1,28 +1,28 @@
-"""Calcul du coût réel des synthèses générées par LLM. Montants **en euros**.
+"""Computing the real cost of LLM-generated summaries. Amounts **in euros**.
 
-Le coût est *mesuré*, pas estimé : il croise ce qui a été réellement consommé
-au moment de la génération (`Summary.input_tokens` / `output_tokens`) avec la
-grille tarifaire de `llm_model_prices`.
+The cost is *measured*, not estimated: it crosses what was really consumed
+at generation time (`Summary.input_tokens` / `output_tokens`) with the
+price list in `llm_model_prices`.
 
-Deux composantes s'additionnent pour chaque synthèse :
+Two components add up for each summary:
 
-- un **forfait par génération**, pour les modèles dont le coût ne se mesure pas
-  au token. Le LLM auto-hébergé de l'école coûte 2 à 5 centimes « tout inclus »
-  (GPU, électricité, amortissement) : auto-hébergé ne veut pas dire gratuit ;
-- un **coût au token**, pour les fournisseurs facturant à la consommation.
+- a **flat fee per generation**, for models whose cost is not measured
+  per token. The school's self-hosted LLM costs 2 to 5 cents "all included"
+  (GPU, electricity, depreciation): self-hosted does not mean free;
+- a **per-token cost**, for providers billing by usage.
 
-Tous les totaux sont des **fourchettes** `(min, max)`. Quand un tarif est
-connu exactement, min et max sont égaux et l'affichage se réduit de lui-même à
-un seul montant : il n'y a donc pas deux chemins de calcul à maintenir, et une
-imprécision d'entrée ne peut jamais se perdre en route.
+All totals are **ranges** `(min, max)`. When a price is
+known exactly, min and max are equal and the display reduces itself to
+a single amount: so there are not two computation paths to maintain, and an
+input imprecision can never get lost along the way.
 
-Trois choses restent hors du chiffrage, et sont comptées à part plutôt
-qu'approximées :
+Three things stay out of the pricing, and are counted separately rather
+than approximated:
 
-- les synthèses générées avant l'ajout des compteurs (colonnes NULL) — les
-  tokens consommés n'ont jamais été enregistrés, l'historique est irrécupérable ;
-- celles dont le fournisseur n'expose pas ses compteurs ;
-- celles dont le modèle n'a aucun tarif enregistré.
+- summaries generated before the counters were added (NULL columns) — the
+  tokens consumed were never recorded, the history cannot be recovered;
+- those whose provider does not expose its counters;
+- those whose model has no price recorded.
 """
 
 import logging
@@ -37,11 +37,11 @@ TOKENS_PER_PRICE_UNIT = 1_000_000
 
 
 def load_price_table(session):
-    """Charge la grille tarifaire sous forme de dictionnaire de recherche.
+    """Loads the price list as a lookup dictionary.
 
-    Deux clés par tarif : `(provider_id, model)` pour un tarif propre à un
-    fournisseur, et `(None, model)` pour un tarif générique. Une seule requête
-    suffit ainsi à chiffrer un lot entier de synthèses.
+    Two keys per price: `(provider_id, model)` for a provider-specific
+    price, and `(None, model)` for a generic price. A single query
+    is thus enough to price a whole batch of summaries.
     """
     prices = {}
     for price in session.exec(select(LLMModelPrice)).all():
@@ -50,11 +50,11 @@ def load_price_table(session):
 
 
 def find_price(prices, provider_id, model):
-    """Retourne le tarif applicable, ou None s'il n'y en a pas.
+    """Returns the applicable price, or None if there is none.
 
-    Le tarif propre au fournisseur l'emporte sur le tarif générique : deux
-    fournisseurs peuvent servir le même nom de modèle à des prix différents
-    (une offre négociée, un revendeur), et le plus spécifique gagne.
+    The provider-specific price wins over the generic price: two
+    providers can serve the same model name at different prices
+    (a negotiated deal, a reseller), and the most specific wins.
     """
     if not model:
         return None
@@ -62,11 +62,11 @@ def find_price(prices, provider_id, model):
 
 
 def summary_cost(summary_row, prices, provider_id=None):
-    """Coût d'une synthèse, en euros, sous forme `(min, max)`.
+    """Cost of a summary, in euros, as `(min, max)`.
 
-    Retourne `None` quand le coût est inconnu — compteurs absents ou modèle
-    sans tarif. À ne pas confondre avec `(0.0, 0.0)`, qui est un coût nul
-    parfaitement connu.
+    Returns `None` when the cost is unknown — counters missing or model
+    without a price. Not to be confused with `(0.0, 0.0)`, which is a zero cost
+    perfectly known.
     """
     if summary_row.input_tokens is None and summary_row.output_tokens is None:
         return None
@@ -78,7 +78,7 @@ def summary_cost(summary_row, prices, provider_id=None):
     tokens_in = summary_row.input_tokens or 0
     tokens_out = summary_row.output_tokens or 0
 
-    # La part au token est exacte : seul le forfait porte l'incertitude.
+    # The per-token part is exact: only the flat fee carries uncertainty.
     token_cost = (
         tokens_in * price.input_price_per_mtok
         + tokens_out * price.output_price_per_mtok
@@ -96,14 +96,14 @@ def _blank_report():
         "cost_max": 0.0,
         "input_tokens": 0,
         "output_tokens": 0,
-        "summaries_priced": 0,  # synthèses effectivement chiffrées
+        "summaries_priced": 0,  # summaries actually priced
         "summaries_unpriced": 0,  # compteurs ou tarif manquants
-        "models": {},  # détail par modèle, pour l'affichage
+        "models": {},  # breakdown per model, for display
     }
 
 
 def _accumulate(report, summary_row, cost):
-    """Ajoute une synthèse au rapport, chiffrée ou non."""
+    """Adds a summary to the report, priced or not."""
     model = summary_row.model_used or "modèle inconnu"
     entry = report["models"].setdefault(
         model,
@@ -134,7 +134,7 @@ def _accumulate(report, summary_row, cost):
 
 
 def _provider_by_prompt(session):
-    """Associe chaque prompt à son fournisseur, pour le choix du tarif."""
+    """Maps each prompt to its provider, for choosing the price."""
     return {
         prompt.prompt_id: prompt.provider_id
         for prompt in session.exec(select(Prompt)).all()
@@ -142,11 +142,11 @@ def _provider_by_prompt(session):
 
 
 def survey_cost(session, survey_id):
-    """Coût cumulé des synthèses réussies d'un sondage.
+    """Cumulative cost of a survey's successful summaries.
 
-    Seules les synthèses en succès (`http_status == 200`) sont comptées : un
-    appel en échec avant génération n'est pas facturé, et l'inclure gonflerait
-    le total sans contrepartie.
+    Only successful summaries (`http_status == 200`) are counted: a
+    call that failed before generation is not billed, and including it would inflate
+    the total for nothing.
     """
     prices = load_price_table(session)
     providers = _provider_by_prompt(session)
@@ -168,10 +168,10 @@ def survey_cost(session, survey_id):
 
 
 def global_cost(session):
-    """Coût cumulé de toutes les synthèses, avec le détail par sondage.
+    """Cumulative cost of every summary, with the breakdown per survey.
 
-    Une seule passe sur la table : les grilles tarifaires et la correspondance
-    prompt/fournisseur sont chargées une fois, pas une fois par sondage.
+    A single pass over the table: the price lists and the
+    prompt/provider mapping are loaded once, not once per survey.
     """
     prices = load_price_table(session)
     providers = _provider_by_prompt(session)
@@ -193,20 +193,20 @@ def global_cost(session):
 
     total["summaries_total"] = len(rows)
 
-    # Libellé des sondages, pour que le tableau soit lisible sans jointure
-    # supplémentaire côté template.
+    # Survey labels, so the table is readable without an extra
+    # join on the template side.
     labels = {survey.survey_id: survey for survey in session.exec(select(Survey)).all()}
 
     return total, per_survey, labels
 
 
 def format_amount(amount_eur):
-    """Rend un montant en euros, à la française (virgule décimale).
+    """Renders an amount in euros, the French way (decimal comma).
 
-    Une synthèse coûte quelques centimes : arrondir à deux décimales
-    afficherait « 0,00 € » pour un petit lot. On garde donc plus de décimales
-    tant que le montant est petit, sans jamais dépasser ce que la donnée
-    supporte.
+    A summary costs a few cents: rounding to two decimals
+    would show "0,00 €" for a small batch. So we keep more decimals
+    while the amount is small, without ever going beyond what the data
+    supports.
     """
     if amount_eur is None:
         return "—"
@@ -220,11 +220,11 @@ def format_amount(amount_eur):
 
 
 def format_cost(cost_min, cost_max=None):
-    """Rend une fourchette de coût.
+    """Renders a cost range.
 
-    Se réduit à un seul montant quand les deux bornes coïncident : afficher
-    « 1,40 € à 1,40 € » ferait croire à une incertitude inexistante, alors
-    qu'afficher « 1,40 € » pour une vraie fourchette masquerait l'inverse.
+    Reduces to a single amount when both bounds coincide: showing
+    "1,40 € to 1,40 €" would suggest a non-existent uncertainty, while
+    showing "1,40 €" for a real range would hide the opposite.
     """
     if cost_min is None:
         return "—"

@@ -188,7 +188,7 @@ main {
     margin-bottom: 0;
 }
 
-/* --- Carte d'identité du questionnaire (nouveau) --- */
+/* --- Questionnaire identity card (new) --- */
 .questionnaire-card {
     display: inline-flex;
     align-items: center;
@@ -239,7 +239,7 @@ main {
     line-height: 1.2;
 }
 
-/* Zone centrée du bouton */
+/* Centred area for the button */
 .questionnaire-section {
     display: flex;
     flex-direction: column;
@@ -356,7 +356,7 @@ main {
     }
 }
 
-/* === Liste des questionnaires étudiant === */
+/* === Student questionnaire list === */
 .student-questionnaires-card {
     width: 100%;
     max-width: 900px;

@@ -1,11 +1,11 @@
-"""Configuration commune des tests, appliquée avant tout import du code.
+"""Shared test configuration, applied before any import of the code.
 
-`oceens.core.database` crée son moteur SQLite à l'import, dans
-`LOCAL_DATABASE_DIR` : on le pointe vers un dossier temporaire, pour qu'un test
-ne touche jamais la base de développement.
+`oceens.core.database` creates its SQLite engine at import time, in
+`LOCAL_DATABASE_DIR`: we point it at a temporary folder, so that a test
+never touches the development database.
 
-Importer un module de `oceens.core` importe `oceens.core.auth`, qui arrête le
-processus sans credentials Entra : les tests tournent en `AUTH_MODE=dev`.
+Importing a module of `oceens.core` imports `oceens.core.auth`, which stops the
+process without Entra credentials: the tests run with `AUTH_MODE=dev`.
 """
 
 import os

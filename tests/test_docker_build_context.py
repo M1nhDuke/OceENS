@@ -1,8 +1,8 @@
-"""Les fichiers que lit le seed font partie du contexte de build Docker.
+"""The files the seed reads are part of the Docker build context.
 
-Une image lancée sans volume (Azure App Service, `docker run` seul) ne voit que
-ce que `.dockerignore` laisse passer : un fichier du seed exclu y manque à
-chaque démarrage, et le sondage seedé n'a rien à synthétiser.
+An image started without a volume (Azure App Service, plain `docker run`) only sees
+what `.dockerignore` lets through: a seed file excluded there is missing at
+every startup, and the seeded survey has nothing to summarise.
 """
 
 from fnmatch import fnmatch
@@ -21,18 +21,18 @@ SEED_FILES = [DATA_DIR / "Program_list.csv"] + [
 
 
 def dockerignore_patterns():
-    """Les règles de `.dockerignore`, sans commentaires ni lignes vides."""
+    """The `.dockerignore` rules, without comments or blank lines."""
     lines = (PROJECT_ROOT / ".dockerignore").read_text().splitlines()
     return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
 
 
 def is_excluded(path, patterns):
-    """Le chemin, relatif à la racine, est-il écarté du contexte de build ?
+    """Is the path, relative to the root, excluded from the build context?
 
-    Comme Docker : la dernière règle qui correspond l'emporte, `!` réintègre,
-    et écarter un dossier écarte tout ce qu'il contient. `fnmatch` laisse `*`
-    traverser les `/`, ce que Docker ne fait pas : le test écarte donc plutôt
-    trop que pas assez.
+    As Docker does: the last matching rule wins, `!` brings back,
+    and excluding a folder excludes everything in it. `fnmatch` lets `*`
+    cross `/`, which Docker does not: so the test excludes too much
+    rather than not enough.
     """
     parts = path.split("/")
     candidates = ["/".join(parts[: i + 1]) for i in range(len(parts))]

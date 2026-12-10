@@ -36,7 +36,7 @@
             <text class="text_fr">Sondage fermé</text><text class="text_en">Closed</text>
         </div>
         {% endif %}
-        <!-- En-tête du sondage -->
+        <!-- Survey header -->
         <div class="questionnaire-hero">
             <h1 id="questionnaire-title"><text class="text_fr">Évaluation</text> {{ program.name }} <text
                     class="text_en">Evaluation</text></h1>
@@ -129,7 +129,7 @@
 
             {% endfor %}
 
-            {# ══════ Section dynamique : Modules / Enseignants groupés par UE ══════ #}
+            {# ══════ Dynamic section: Modules / Teachers grouped by UE ══════ #}
             {% if ues|length > 0 %}
             {% set section_counter = namespace(val=3) %}
             {% for ue in ues %}

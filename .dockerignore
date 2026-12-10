@@ -1,7 +1,7 @@
-# Secrets — ne jamais inclure dans l'image
+# Secrets — never include them in the image
 .env
 
-# Bases de données locales
+# Local databases
 *.db
 database/
 

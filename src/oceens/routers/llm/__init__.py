@@ -1,12 +1,12 @@
-"""Administration LLM : fournisseurs, tarifs et coûts.
+"""LLM administration: providers, prices and costs.
 
-Regroupée en paquet parce que la partie LLM représente désormais trois écrans
-distincts (fournisseurs, grille tarifaire, coûts) qui partagent le même
-contrôle d'accès et les mêmes modèles.
+Grouped into a package because the LLM part is now three distinct
+screens (providers, price list, costs) that share the same
+access control and the same models.
 
-Les URLs publiques restent inchangées (`/backend/providers`, …) : ce
-regroupement range le code, il ne déplace pas les pages. Les liens, signets et
-redirections existants continuent donc de fonctionner.
+The public URLs stay unchanged (`/backend/providers`, …): this
+grouping tidies the code, it does not move the pages. Existing links, bookmarks and
+redirects therefore keep working.
 """
 
 from oceens.routers.llm import costs, prices, providers

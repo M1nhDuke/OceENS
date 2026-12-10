@@ -22,20 +22,20 @@ backend_router = APIRouter(tags=["Backend"], prefix="/backend")
 
 @backend_router.get("/providers", response_class=HTMLResponse)
 def backend_providers(request: Request, session: SessionDep):
-    """Liste tous les fournisseurs LLM avec statut des clÃ©s.
+    """Lists every LLM provider with the status of its key.
 
-    Affiche une table avec:
-    - Les infos de chaque fournisseur (nom, type API, URL, etc)
-    - Indicateur: clÃ© d'env prÃ©sente dans le systÃ¨me ou pas
-    - Nombre de prompts qui utilisent ce fournisseur
-    - Boutons Ã‰diter/Supprimer (supprimer bloquÃ© si prompts utilisent ce fournisseur)
+    Shows a table with:
+    - Each provider's info (name, API type, URL, etc)
+    - Indicator: env key present in the system or not
+    - Number of prompts that use this provider
+    - Edit/Delete buttons (delete blocked if prompts use this provider)
     """
-    # 1. VÃ©rifier que l'utilisateur est connectÃ©
+    # 1. Check that the user is signed in
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
 
-    # 2. RÃ©cupÃ©rer les rÃ´les de l'utilisateur depuis la base
+    # 2. Get the user's roles from the database
     roles_query = session.exec(
         select(func.group_concat(Role.role))
         .join(User, Role.user_id == User.user_id, isouter=True)
@@ -43,36 +43,36 @@ def backend_providers(request: Request, session: SessionDep):
     ).first()
     roles = roles_query.split(",") if roles_query else ["student"]
 
-    # 3. VÃ©rifier que c'est un admin - sinon le rediriger
+    # 3. Check that they are an admin - otherwise redirect them
     if "admin" not in roles:
         return RedirectResponse(url="/")
 
-    # 4. Charger tous les fournisseurs depuis la base, triÃ©s par ID
+    # 4. Load every provider from the database, sorted by ID
     providers = session.exec(select(LLMProvider).order_by(LLMProvider.provider_id)).all()
 
-    # 5. Pour chaque fournisseur, enrichir les donnÃ©es avec info utiles
+    # 5. For each provider, enrich the data with useful info
     provider_data = []
     for provider in providers:
-        # VÃ©rifier si la clÃ© d'env (ex: OPENAI_API_KEY) existe dans l'environnement
-        # Important: on ne rÃ©cupÃ¨re jamais la VALEUR, juste son existence
+        # Check whether the env key (e.g. OPENAI_API_KEY) exists in the environment
+        # Important: we never read the VALUE, only whether it exists
         key_present = os.getenv(provider.api_key_env) is not None
 
-        # Compter combien de prompts utilisent ce fournisseur
-        # Utile pour empÃªcher la suppression si le fournisseur est rÃ©fÃ©rencÃ©
+        # Count how many prompts use this provider
+        # Useful to prevent deletion if the provider is referenced
         prompt_count = session.exec(
             select(func.count(Prompt.prompt_id)).where(
                 Prompt.provider_id == provider.provider_id
             )
         ).first() or 0
 
-        # CrÃ©er un dict avec les infos enrichies pour le template
+        # Build a dict with the enriched info for the template
         provider_data.append({
             "provider": provider,  # L'objet fournisseur complet
-            "key_present": key_present,  # BoolÃ©en: clÃ© prÃ©sente ou pas
+            "key_present": key_present,  # Boolean: key present or not
             "prompt_count": prompt_count,  # Nombre: combien de prompts l'utilisent
         })
 
-    # 6. Renvoyer le template HTML avec les donnÃ©es
+    # 6. Return the HTML template with the data
     return templates.TemplateResponse(request, "backend/llm/providers.html", {
         "request": request,
         "providers": provider_data,
@@ -107,38 +107,38 @@ ALLOWED_API_KEY_PATTERNS = ("LLM_", "_API_KEY")
 
 
 def _validate_api_key_env(value: str) -> tuple[bool, str]:
-    """Valide le nom de la variable d'environnement contre une whitelist.
+    """Validates the environment variable's name against a whitelist.
 
-    SÃ©curitÃ© critique: empÃªcher un admin malveillant de pointer un fournisseur
-    vers une clÃ© sensible (SECRET_KEY, ENTRA_CLIENT_SECRET, etc) et la divulguer
-    Ã  un serveur externe.
+    Critical security: prevent a malicious admin from pointing a provider
+    at a sensitive key (SECRET_KEY, ENTRA_CLIENT_SECRET, etc) and leaking it
+    to an external server.
 
-    La clÃ© elle-mÃªme n'est jamais affichÃ©e, mais si on la laisse l'admin pointer
-    Ã  n'importe quelle variable, il pourrait voler les secrets du systÃ¨me.
+    The key itself is never displayed, but if the admin were allowed to point
+    at any variable, they could steal the system's secrets.
 
-    Retourne: (est_valide: bool, message_erreur: str)
+    Returns: (is_valid: bool, error_message: str)
     """
-    # VÃ©rifier que la variable n'est pas vide
+    # Check that the variable is not empty
     if not value:
         return False, "La variable d'environnement est requise"
 
-    # VÃ©rifier format: seulement majuscules, chiffres, underscores
-    # "value.replace("_", "").isalnum()" = aprÃ¨s enlever underscores, c'est alphanumÃ©rique?
-    # "not value.isupper()" = contient au moins une minuscule?
+    # Check the format: only uppercase letters, digits, underscores
+    # "value.replace("_", "").isalnum()" = once underscores are removed, is it alphanumeric?
+    # "not value.isupper()" = does it contain at least one lowercase letter?
     if not value.replace("_", "").isalnum() or not value.isupper():
         return False, "Doit contenir uniquement des majuscules, chiffres et underscores"
 
-    # VÃ©rifier que Ã§a commence par LLM_ OU finit par _API_KEY
-    # Exemples acceptÃ©s: LLM_API_KEY, OPENAI_API_KEY, LLM_ANTHROPIC_KEY
+    # Check that it starts with LLM_ OR ends with _API_KEY
+    # Accepted examples: LLM_API_KEY, OPENAI_API_KEY, LLM_ANTHROPIC_KEY
     if not any(value.startswith(p) or value.endswith(p) for p in ALLOWED_API_KEY_PATTERNS):
         return False, f"Doit commencer par LLM_ ou finir par _API_KEY"
 
-    # Blacklist: interdire les variables sensibles du systÃ¨me
+    # Blacklist: forbid sensitive system variables
     forbidden = ("SECRET_KEY", "ENTRA_CLIENT_ID", "ENTRA_CLIENT_SECRET", "ENTRA_TENANT_ID")
     if value in forbidden:
         return False, f"La variable {value} est rÃ©servÃ©e au systÃ¨me"
 
-    # Tout est bon!
+    # All good!
     return True, ""
 
 
@@ -150,24 +150,24 @@ def create_provider(
     api_type: str = Form(...),  # Type: "ollama", "openai", ou "anthropic"
     base_url: str = Form(...),  # URL racine (ex: https://api.openai.com)
     api_key_env: str = Form(...),  # Nom var env (ex: OPENAI_API_KEY)
-    default_model: str = Form(""),  # ModÃ¨le par dÃ©faut (optionnel)
-    is_active: bool = Form(False),  # Fournisseur actif ou pas?
+    default_model: str = Form(""),  # Default model (optional)
+    is_active: bool = Form(False),  # Provider active or not?
 ):
-    """CrÃ©e un nouveau fournisseur LLM aprÃ¨s validation.
+    """Creates a new LLM provider after validation.
 
-    Ã‰tapes:
-    1. VÃ©rifier que l'utilisateur est auth et admin
-    2. Valider api_key_env contre la whitelist de sÃ©curitÃ©
-    3. VÃ©rifier que le nom est unique
-    4. CrÃ©er l'objet et l'enregistrer en base
-    5. Rediriger vers la liste avec message de succÃ¨s
+    Steps:
+    1. Check that the user is authenticated and an admin
+    2. Validate api_key_env against the security whitelist
+    3. Check that the name is unique
+    4. Create the object and save it in the database
+    5. Redirect to the list with a success message
     """
     # 1. AUTHENTIFICATION
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
 
-    # RÃ©cupÃ©rer les rÃ´les
+    # Get the roles
     roles_query = session.exec(
         select(func.group_concat(Role.role))
         .join(User, Role.user_id == User.user_id, isouter=True)
@@ -180,56 +180,56 @@ def create_provider(
         return RedirectResponse(url="/", status_code=403)
 
     # 2. VALIDATION - api_key_env
-    # Appeler la fonction de validation avec whitelist
+    # Call the validation function with the whitelist
     valid, error_msg = _validate_api_key_env(api_key_env)
     if not valid:
-        # Si validation Ã©choue, renvoyer le formulaire avec le message d'erreur
+        # If validation fails, return the form with the error message
         return templates.TemplateResponse(request, "backend/llm/provider_form.html", {
             "request": request,
             "provider": None,
             "error": error_msg,
         }, status_code=400)  # 400 = Bad Request
 
-    # 3. VALIDATION - UnicitÃ© du nom
-    # VÃ©rifier qu'aucun autre fournisseur n'a ce nom
+    # 3. VALIDATION - Unique name
+    # Check that no other provider has this name
     existing = session.exec(
         select(LLMProvider).where(LLMProvider.name == name)
     ).first()
     if existing:
-        # Si le nom existe dÃ©jÃ , refuser la crÃ©ation
+        # If the name already exists, refuse the creation
         return templates.TemplateResponse(request, "backend/llm/provider_form.html", {
             "request": request,
             "provider": None,
             "error": f"Un fournisseur nommÃ© '{name}' existe dÃ©jÃ ",
         }, status_code=400)
 
-    # 4. CRÃ‰ATION
-    # CrÃ©er l'objet LLMProvider avec les donnÃ©es du formulaire
+    # 4. CREATION
+    # Create the LLMProvider object from the form data
     provider = LLMProvider(
         name=name,
         api_type=api_type,
-        base_url=base_url.rstrip("/"),  # Normalisation: enlever le / Ã  la fin
+        base_url=base_url.rstrip("/"),  # Normalisation: remove the trailing /
         api_key_env=api_key_env,
-        # Si default_model est vide, le mettre Ã  None (pas une chaÃ®ne vide)
+        # If default_model is empty, set it to None (not an empty string)
         default_model=default_model if default_model else None,
         is_active=is_active,
     )
-    # Ajouter Ã  la session et valider
+    # Add to the session and commit
     session.add(provider)
     session.commit()  # Persister en base
 
-    # 5. REDIRECTION
-    # Redirection 303 (See Other) vers la liste avec paramÃ¨tre de succÃ¨s
-    # Le paramÃ¨tre ?success=created permet au template d'afficher un message
+    # 5. REDIRECT
+    # 303 redirect (See Other) to the list with a success parameter
+    # The ?success=created parameter lets the template show a message
     return RedirectResponse(url="/backend/providers?success=created", status_code=303)
 
 
 @backend_router.get("/providers/{provider_id}/edit", response_class=HTMLResponse)
 def backend_provider_edit(request: Request, provider_id: int, session: SessionDep):
-    """Formulaire d'Ã©dition d'un fournisseur existant.
+    """Edit form for an existing provider.
 
-    RÃ©utilise le mÃªme template que la crÃ©ation, mais en lui passant le
-    fournisseur Ã  modifier (le template bascule alors en mode Ã©dition).
+    Reuses the same template as creation, but passes it the
+    provider to edit (the template then switches to edit mode).
     """
     # 1. AUTHENTIFICATION + contrÃ´le admin
     user = get_current_user(request)
@@ -246,14 +246,14 @@ def backend_provider_edit(request: Request, provider_id: int, session: SessionDe
     if "admin" not in roles:
         return RedirectResponse(url="/")
 
-    # 2. Charger le fournisseur ; introuvable â†’ retour Ã  la liste avec erreur
+    # 2. Load the provider; not found → back to the list with an error
     provider = session.get(LLMProvider, provider_id)
     if not provider:
         return RedirectResponse(
             url="/backend/providers?error=introuvable", status_code=303
         )
 
-    # 3. Afficher le formulaire prÃ©-rempli avec le fournisseur
+    # 3. Show the form pre-filled with the provider
     return templates.TemplateResponse(request, "backend/llm/provider_form.html", {
         "request": request,
         "provider": provider,
@@ -269,18 +269,18 @@ def update_provider(
     api_type: str = Form(...),  # Type: "ollama", "openai", ou "anthropic"
     base_url: str = Form(...),  # URL racine (ex: https://api.openai.com)
     api_key_env: str = Form(...),  # Nom var env (ex: OPENAI_API_KEY)
-    default_model: str = Form(""),  # ModÃ¨le par dÃ©faut (optionnel)
-    is_active: bool = Form(False),  # Fournisseur actif ou pas?
+    default_model: str = Form(""),  # Default model (optional)
+    is_active: bool = Form(False),  # Provider active or not?
 ):
-    """Met Ã  jour un fournisseur LLM existant aprÃ¨s validation.
+    """Updates an existing LLM provider after validation.
 
-    Ã‰tapes:
-    1. VÃ©rifier que l'utilisateur est auth et admin
-    2. Charger le fournisseur Ã  modifier
-    3. Valider api_key_env contre la whitelist de sÃ©curitÃ©
-    4. VÃ©rifier que le nom reste unique (hors ce fournisseur)
-    5. Appliquer les modifications et sauvegarder
-    6. Rediriger vers la liste avec message de succÃ¨s
+    Steps:
+    1. Check that the user is authenticated and an admin
+    2. Load the provider to edit
+    3. Validate api_key_env against the security whitelist
+    4. Check that the name stays unique (excluding this provider)
+    5. Apply the changes and save
+    6. Redirect to the list with a success message
     """
     # 1. AUTHENTIFICATION
     user = get_current_user(request)
@@ -305,7 +305,7 @@ def update_provider(
             url="/backend/providers?error=introuvable", status_code=303
         )
 
-    # 3. VALIDATION - api_key_env (mÃªme rÃ¨gle que la crÃ©ation)
+    # 3. VALIDATION - api_key_env (same rule as for creation)
     valid, error_msg = _validate_api_key_env(api_key_env)
     if not valid:
         return templates.TemplateResponse(request, "backend/llm/provider_form.html", {
@@ -314,8 +314,8 @@ def update_provider(
             "error": error_msg,
         }, status_code=400)  # 400 = Bad Request
 
-    # 4. VALIDATION - UnicitÃ© du nom, en excluant CE fournisseur
-    #    (sinon on se bloquerait soi-mÃªme en gardant le mÃªme nom)
+    # 4. VALIDATION - Unique name, excluding THIS provider
+    #    (otherwise we would block ourselves by keeping the same name)
     existing = session.exec(
         select(LLMProvider).where(
             LLMProvider.name == name,
@@ -339,17 +339,17 @@ def update_provider(
     session.add(provider)
     session.commit()  # Persister les modifications
 
-    # 6. REDIRECTION vers la liste avec message de succÃ¨s
+    # 6. REDIRECT to the list with a success message
     return RedirectResponse(url="/backend/providers?success=updated", status_code=303)
 
 
 @backend_router.post("/providers/{provider_id}/delete")
 def delete_provider(request: Request, provider_id: int, session: SessionDep):
-    """Supprime un fournisseur, sauf s'il est rÃ©fÃ©rencÃ© par un prompt (409).
+    """Deletes a provider, unless a prompt references it (409).
 
-    MÃªme principe de verrou que pour les prompts utilisÃ©s par des synthÃ¨ses :
-    on refuse la suppression tant qu'au moins un prompt pointe sur ce
-    fournisseur, pour ne pas casser la configuration de ces prompts.
+    Same lock principle as for prompts used by summaries:
+    deletion is refused as long as at least one prompt points at this
+    provider, so as not to break those prompts' configuration.
     """
     # 1. AUTHENTIFICATION + contrÃ´le admin
     user = get_current_user(request)
@@ -366,14 +366,14 @@ def delete_provider(request: Request, provider_id: int, session: SessionDep):
     if "admin" not in roles:
         return RedirectResponse(url="/", status_code=403)
 
-    # 2. Charger le fournisseur ; introuvable â†’ retour liste avec erreur
+    # 2. Load the provider; not found → back to the list with an error
     provider = session.get(LLMProvider, provider_id)
     if not provider:
         return RedirectResponse(
             url="/backend/providers?error=introuvable", status_code=303
         )
 
-    # 3. VERROU : refuser si au moins un prompt utilise ce fournisseur
+    # 3. LOCK: refuse if at least one prompt uses this provider
     in_use = session.exec(
         select(Prompt).where(Prompt.provider_id == provider_id).limit(1)
     ).first()
@@ -386,25 +386,25 @@ def delete_provider(request: Request, provider_id: int, session: SessionDep):
     session.delete(provider)
     session.commit()
 
-    # 5. REDIRECTION vers la liste avec message de succÃ¨s
+    # 5. REDIRECT to the list with a success message
     return RedirectResponse(url="/backend/providers?success=deleted", status_code=303)
 
 
 @backend_router.get("/providers/{provider_id}/test")
 def test_provider(request: Request, provider_id: int, session: SessionDep):
-    """Teste un fournisseur : liste ses modÃ¨les, puis vÃ©rifie qu'il peut gÃ©nÃ©rer.
+    """Tests a provider: lists its models, then checks that it can generate.
 
-    AppelÃ© en fetch depuis la liste. Deux Ã©tapes, car lister les modÃ¨les ne
-    prouve rien sur la facturation : chez OpenAI comme chez Anthropic, GET
-    /v1/models rÃ©pond encore parfaitement avec un solde Ã  zÃ©ro. On enchaÃ®ne donc
-    sur un ping de gÃ©nÃ©ration d'un token, seul moyen de voir un crÃ©dit Ã©puisÃ©
-    avant que le daemon ne le dÃ©couvre en pleine campagne de synthÃ¨ses.
+    Called by fetch from the list. Two steps, because listing the models
+    proves nothing about billing: at OpenAI as at Anthropic, GET
+    /v1/models still answers perfectly with a zero balance. So we follow
+    with a one-token generation ping, the only way to see exhausted credit
+    before the daemon discovers it in the middle of a summaries campaign.
 
-    Renvoie {"ok": true, "count": N} si tout rÃ©pond, {"ok": false, "error": ...}
-    sinon. Les causes de configuration (clÃ©, URL, exception) restent gÃ©nÃ©riques
-    cÃ´tÃ© navigateur et dÃ©taillÃ©es dans les logs ; le crÃ©dit Ã©puisÃ©, lui, est
-    annoncÃ© explicitement â€” c'est justement l'information dont l'administrateur
-    a besoin, et elle ne rÃ©vÃ¨le aucun secret.
+    Returns {"ok": true, "count": N} if everything answers, {"ok": false, "error": ...}
+    otherwise. Configuration causes (key, URL, exception) stay generic
+    on the browser side and detailed in the logs; exhausted credit, however, is
+    announced explicitly — it is precisely the information the administrator
+    needs, and it reveals no secret.
     """
     # 1. AUTHENTIFICATION + contrÃ´le admin
     user = get_current_user(request)
@@ -426,7 +426,7 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
     if not provider:
         return JSONResponse({"ok": False, "error": "Fournisseur introuvable."}, status_code=404)
 
-    # 3. Tenter de lister les modÃ¨les (test de connexion en lecture)
+    # 3. Try to list the models (read-only connection test)
     try:
         models = list_models(provider)
     except LLMConfigError as error:
@@ -442,14 +442,14 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
             {"ok": False, "error": "Serveur injoignable (voir les logs serveur)."}
         )
     except Exception:
-        # Filet de sÃ©curitÃ© : rien ne doit fuiter vers le navigateur
+        # Safety net: nothing must leak to the browser
         logger.exception("Test fournisseur %s : erreur inattendue", provider.name)
         return JSONResponse(
             {"ok": False, "error": "Erreur inattendue (voir les logs serveur)."}
         )
 
-    # 4. Le fournisseur rÃ©pond. Reste Ã  savoir s'il accepte de gÃ©nÃ©rer : on
-    #    ping le modÃ¨le par dÃ©faut, ou Ã  dÃ©faut le premier modÃ¨le exposÃ©.
+    # 4. The provider answers. It remains to see whether it agrees to generate: we
+    #    ping the default model, or failing that the first model it exposes.
     model = provider.default_model or (models[0] if models else None)
     if not model:
         return JSONResponse({
@@ -478,11 +478,11 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
 
     if not ok:
         logger.warning("Ping fournisseur %s (%s) : %s", provider.name, kind, message)
-        # Une clÃ© refusÃ©e est un problÃ¨me de configuration : le message du
-        # fournisseur peut citer la clÃ© envoyÃ©e, il reste donc dans les logs.
-        # Les autres cas (crÃ©dit, dÃ©bit, modÃ¨le, panne) ne rÃ©vÃ¨lent rien et
-        # gagnent Ã  Ãªtre affichÃ©s tels quels. `kind` permet au navigateur de
-        # distinguer le crÃ©dit Ã©puisÃ©, bloquant, d'un dÃ©bit passager.
+        # A refused key is a configuration problem: the provider's
+        # message may quote the key sent, so it stays in the logs.
+        # The other cases (credit, rate, model, outage) reveal nothing and
+        # are better shown as they are. `kind` lets the browser
+        # tell exhausted credit, which is blocking, from a passing rate limit.
         client_error = (
             "ClÃ© d'API refusÃ©e par le fournisseur (voir les logs serveur)."
             if kind == ERROR_AUTH
@@ -490,5 +490,5 @@ def test_provider(request: Request, provider_id: int, session: SessionDep):
         )
         return JSONResponse({"ok": False, "kind": kind, "error": client_error})
 
-    # 5. SuccÃ¨s complet : la connexion rÃ©pond et le compte peut gÃ©nÃ©rer.
+    # 5. Full success: the connection answers and the account can generate.
     return JSONResponse({"ok": True, "count": len(models), "model": model})

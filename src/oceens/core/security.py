@@ -1,7 +1,7 @@
-"""Authentification, roles et perimetres.
+"""Authentication, roles and scopes.
 
-L'authentification seule n'autorise aucune action metier : ces helpers sont
-le point de passage oblige de tout controle d'acces cote serveur.
+Authentication alone authorises no business action: these helpers are
+the mandatory gateway for every server-side access check.
 """
 
 from typing import List
@@ -14,7 +14,7 @@ from oceens.models import Program, Respondent, Role, Survey, User
 from oceens.core.dependencies import logger
 
 
-# Ensemble des rôles valides reconnus par l'application
+# Set of valid roles the application recognises
 VALID_ROLES = {
     "admin",
     "student",
@@ -25,19 +25,19 @@ VALID_ROLES = {
 
 
 def check_role(roles: list[str], allowed_roles: list[str]):
-    """Vrai si au moins un des rôles de l'utilisateur est dans les rôles autorisés.
+    """True if at least one of the user's roles is among the allowed roles.
 
-    Les rôles peuvent porter un périmètre après `:` (ex: "program_manager:INFO").
-    On ne compare que la partie AVANT le `:` (le nom du rôle), pas le périmètre.
+    Roles may carry a scope after `:` (e.g. "program_manager:INFO").
+    Only the part BEFORE the `:` (the role name) is compared, not the scope.
     """
     logger.info("CHECK %s %s", roles, allowed_roles)
     for role_and_program in roles:
-        # Isoler le nom du rôle en retirant le périmètre éventuel (après ":")
+        # Isolate the role name by removing the optional scope (after ":")
         if ":" in role_and_program:
             role = role_and_program.split(":")[0]
         else:
             role = role_and_program
-        # Dès qu'un rôle correspond, l'accès est accordé
+        # As soon as one role matches, access is granted
         if role in allowed_roles:
             return True
     return False
@@ -47,38 +47,38 @@ def require_roles(
     request: Request, session: SessionDep, allowed_roles: list[str]
 ) -> dict | None:
     """
-    Vérifie que l'utilisateur connecté possède un rôle autorisé.
+    Checks that the signed-in user has an allowed role.
 
-    Logique :
-    1. Récupère l'utilisateur via get_current_user()
-    2. Si pas connecté → retourne None
-    3. Vérifie si le rôle de l'utilisateur correspond à un des rôles autorisés
-       - "admin" → match exact avec "admin"
-       - "program_manager" → match si le rôle commence par "program_manager" (couvre "program_manager:MDE_P2027")
-       - "student" → match exact avec "student"
-    4. Si le rôle ne correspond pas → retourne None
-    5. Si le rôle correspond → retourne le dict utilisateur
+    Logic:
+    1. Gets the user via get_current_user()
+    2. If not signed in → returns None
+    3. Checks whether the user's role matches one of the allowed roles
+       - "admin" → exact match with "admin"
+       - "program_manager" → matches if the role starts with "program_manager" (covers "program_manager:MDE_P2027")
+       - "student" → exact match with "student"
+    4. If the role does not match → returns None
+    5. If the role matches → returns the user dict
 
-    Args :
-        request : L'objet Request FastAPI
-        allowed_roles : Liste de rôles autorisés, ex: ["admin", "program_manager"]
+    Args:
+        request: the FastAPI Request object
+        allowed_roles: list of allowed roles, e.g. ["admin", "program_manager"]
 
-    Return :
-        dict avec {"name", "email", "role"} si autorisé, None sinon
+    Return:
+        dict with {"name", "email", "role"} if allowed, None otherwise
 
-    Exemple :
+    Example:
         auth_result = require_roles(request, session, ["admin", "program_manager"])
         if auth_result is None:
             return RedirectResponse(url="/")
         user,roles = auth_result
     """
-    # 1. L'utilisateur est-il connecté ?
+    # 1. Is the user signed in?
     user = get_current_user(request)
     if not user:
         return None,None
 
-    # 2. Récupérer tous les rôles de l'utilisateur, concaténés en une chaîne
-    #    group_concat renvoie ex: "admin,program_manager:INFO". Défaut: student.
+    # 2. Get all of the user's roles, concatenated into one string
+    #    group_concat returns e.g. "admin,program_manager:INFO". Default: student.
     roles_query = session.exec(
         select(func.group_concat(Role.role))
         .join(User, Role.user_id == User.user_id, isouter=True)
@@ -89,11 +89,11 @@ def require_roles(
     else:
         roles = ["student"]
 
-    # 3. Un des rôles est-il autorisé ? Si oui, renvoyer (user, roles)
+    # 3. Is one of the roles allowed? If so, return (user, roles)
     if check_role(roles, allowed_roles):
         return user,roles
 
-    # Aucun rôle autorisé ne correspond
+    # No allowed role matches
     return None,None
 
 
@@ -101,16 +101,16 @@ def require_roles(
 
 
 def parse_role_scopes(role: str) -> list[str]:
-    """Extrait les périmètres (non vides) stockés après le nom d'un rôle.
+    """Extracts the (non-empty) scopes stored after a role's name.
 
-    Ex: "program_manager:INFO;GEN" → ["INFO", "GEN"]. Le périmètre est la
-    partie après ":", découpée par ";".
+    E.g. "program_manager:INFO;GEN" → ["INFO", "GEN"]. The scope is the
+    part after ":", split on ";".
     """
-    # Pas de ":" → pas de périmètre
+    # No ":" → no scope
     if not role or not isinstance(role, str) or ":" not in role:
         return []
 
-    # Découper la partie après ":" par ";" et nettoyer les espaces
+    # Split the part after ":" on ";" and trim spaces
     return [
         scope.strip()
         for scope in role.split(":", 1)[1].split(";")
@@ -119,23 +119,23 @@ def parse_role_scopes(role: str) -> list[str]:
 
 
 def get_role_scopes(roles: list[str], role_name: str) -> list[str]:
-    """Renvoie les périmètres distincts d'un rôle donné, dans l'ordre d'entrée.
+    """Returns the distinct scopes of a given role, in input order.
 
-    Parcourt tous les rôles de l'utilisateur, ne garde que ceux dont le nom
-    correspond à `role_name`, et agrège leurs périmètres sans doublon.
+    Goes through all of the user's roles, keeps only those whose name
+    matches `role_name`, and gathers their scopes without duplicates.
     """
     scopes: list[str] = []
-    seen_scopes: set[str] = set()  # pour dédoublonner tout en gardant l'ordre
+    seen_scopes: set[str] = set()  # to deduplicate while keeping the order
 
     if not roles:
         return scopes
 
     for role in roles:
-        # Ignorer les rôles dont le nom ne correspond pas
+        # Skip roles whose name does not match
         if not isinstance(role, str) or role.split(":", 1)[0] != role_name:
             continue
 
-        # Ajouter chaque périmètre non encore vu
+        # Add each scope not seen yet
         for scope in parse_role_scopes(role):
             if scope not in seen_scopes:
                 seen_scopes.add(scope)
@@ -145,18 +145,18 @@ def get_role_scopes(roles: list[str], role_name: str) -> list[str]:
 
 
 def get_allowed_campuses(roles: list[str]) -> list[str]:
-    """Renvoie les campus gérés par un campus_manager (ses périmètres)."""
+    """Returns the campuses managed by a campus_manager (their scopes)."""
     return get_role_scopes(roles, "campus_manager")
 
 
 def get_program_codes_for_campuses(
     session: Session, campuses: list[str]
 ) -> list[str]:
-    """Résout tous les codes de filières appartenant aux campus fournis."""
+    """Resolves every programme code belonging to the given campuses."""
     if not campuses:
         return []
 
-    # Toutes les filières dont le campus est dans la liste
+    # Every programme whose campus is in the list
     return list(
         session.exec(
             select(Program.code)
@@ -169,10 +169,10 @@ def get_program_codes_for_campuses(
 def get_campus_manager_program_codes(
     session: Session, roles: list[str]
 ) -> list[str]:
-    """Résout les filières accessibles via les rôles campus_manager.
+    """Resolves the programmes reachable through campus_manager roles.
 
-    Un campus_manager gère des campus ; on convertit ces campus en la liste
-    des filières qui y sont rattachées.
+    A campus_manager manages campuses; those campuses are converted into the list
+    of programmes attached to them.
     """
     return get_program_codes_for_campuses(session, get_allowed_campuses(roles))
 
@@ -180,11 +180,11 @@ def get_campus_manager_program_codes(
 def get_results_program_codes(
     session: Session, roles: list[str]
 ) -> list[str]:
-    """Résout les filières dont les résultats sont consultables/exportables.
+    """Resolves the programmes whose results can be viewed/exported.
 
-    Combine les filières des rôles program_manager (accès direct) et celles
-    déduites des rôles campus_manager, en dédoublonnant (dict.fromkeys garde
-    l'ordre).
+    Combines the programmes of program_manager roles (direct access) and those
+    derived from campus_manager roles, deduplicated (dict.fromkeys keeps
+    the order).
     """
     program_codes = get_role_scopes(roles, "program_manager")
     program_codes.extend(get_campus_manager_program_codes(session, roles))
@@ -193,7 +193,7 @@ def get_results_program_codes(
 
 def parse_rprm_formations(role: str) -> list[str]:
     """
-    Extrait la liste des formations autorisées depuis une chaîne de rôle RP-RM.
+    Extracts the list of allowed programmes from an RP-RM role string.
 
     "program_manager:PROGRAM1;PROGRAM2" → ["PROGRAM1", "PROGRAM2"]
     "program_manager:PROGRAM1"            → ["PROGRAM1"]
@@ -212,11 +212,11 @@ def parse_rprm_formations(role: str) -> list[str]:
 # └────────────────────────────────────────────────────────────────────────┘
 
 
-# ┌─ Modèles Pydantic pour les données entrantes ────────────────────────┐
+# ┌─ Pydantic models for incoming data ──────────────────────────────────┐
 
 
 def can_manage_survey(roles: list[str], survey_program: str | None) -> bool:
-    """Vérifie qu'un admin ou un RPRM de la formation peut gérer le sondage."""
+    """Checks that an admin or an RPRM of the programme can manage the survey."""
     if "admin" in roles:
         return True
 
@@ -231,7 +231,7 @@ def can_manage_survey(roles: list[str], survey_program: str | None) -> bool:
 
 
 def can_duplicate_survey(roles: list[str], survey_program: str | None) -> bool:
-    """Vérifie qu'un RPRM peut dupliquer un sondage de l'une de ses formations."""
+    """Checks that an RPRM can duplicate a survey of one of their programmes."""
     if "admin" in roles: # Admin can duplicate any survey
         return True
     
@@ -251,14 +251,14 @@ def can_duplicate_survey(roles: list[str], survey_program: str | None) -> bool:
 
 def role_to_dashboard_slug(roles: List[str]) -> str:
     """
-    Convertit le rôle stocké en BDD en slug de route dashboard.
+    Converts the role stored in the database into a dashboard route slug.
 
     "admin"              → "admin"
     "program_manager"              → "program-manager"
     "program_manager:MDE_P2027"    → "program-manager"
     "campus_manager:Paris"         → "campus-manager"
     "facilitator:MDE_P2027"        → "facilitator"
-    "student" (ou autre) → "student"
+    "student" (or anything else) → "student"
     """
     role_names = {role.split(":", 1)[0] for role in roles}
     if "admin" in role_names:
@@ -273,7 +273,7 @@ def role_to_dashboard_slug(roles: List[str]) -> str:
 
 
 def get_student_dashboard_redirect(roles: list[str]) -> str | None:
-    """Redirige les rôles métier hors de la vue étudiant, sauf les admins."""
+    """Redirects business roles away from the student view, except admins."""
     role_names = {role.split(":", 1)[0] for role in roles}
     if "admin" in role_names:
         return None
@@ -292,12 +292,12 @@ def check_survey_access_and_status(
     roles: list[str],
     allowed_programs: list[str],
 ):
-    """Helper : vérifie l'accès à un sondage et calcule ses compteurs.
+    """Helper: checks access to a survey and computes its counters.
 
-    Renvoie un tuple (survey, message_erreur, nb_convies, nb_repondants).
-    En cas d'erreur, survey vaut None et le 2e élément décrit l'erreur.
+    Returns a tuple (survey, error_message, nb_invited, nb_respondents).
+    On error, survey is None and the 2nd element describes the error.
     """
-    # 1. Charger le sondage ; introuvable → erreur 409
+    # 1. Load the survey; not found → error 409
     survey = session.exec(
         select(Survey).where(Survey.survey_id == survey_id)
     ).first()
@@ -309,7 +309,7 @@ def check_survey_access_and_status(
             None,
         )
 
-    # 2. Vérifier le périmètre : un non-admin ne peut accéder qu'à ses filières
+    # 2. Check the scope: a non-admin can only access their own programmes
     if "admin" not in roles and survey.program not in allowed_programs:
         return (
             None,
@@ -321,7 +321,7 @@ def check_survey_access_and_status(
             None,
         )
 
-    # 3. Compter le nombre total d'étudiants conviés au sondage
+    # 3. Count the total number of students invited to the survey
     respondents_count = (
         session.exec(
             select(func.count(Respondent.user_id)).where(
@@ -330,13 +330,13 @@ def check_survey_access_and_status(
         ).first()
         or 0
     )
-    # 4. Compter ceux qui ont réellement répondu (submission_date renseignée)
+    # 4. Count those who actually answered (submission_date set)
     answers_count = (
         session.exec(
             select(func.count(Respondent.user_id)).where(
                 Respondent.survey_id == survey_id,
                 Respondent.submission_date
-                != None,  # submission_date NON NULL = a répondu
+                != None,  # submission_date NOT NULL = has answered
             )
         ).first()
         or 0

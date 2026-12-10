@@ -52,7 +52,7 @@
         return div.innerHTML;
     }
 
-    // Échappement pour usage dans un attribut HTML (ex: value="...")
+    // Escaping for use in an HTML attribute (e.g. value="...")
     function escAttr(str) {
         return String(str || '')
             .replace(/&/g, '&amp;')
@@ -62,9 +62,9 @@
     }
 
     // ─── Tri des professeurs (accents, casse, espaces) ──
-    // Équivalent JS de teacher_sort_key() côté Python (app.py), pour que le
-    // tri reste cohérent entre le chargement initial (serveur) et les ajouts
-    // faits en direct dans cette page.
+    // JS equivalent of teacher_sort_key() on the Python side (app.py), so that
+    // sorting stays consistent between the initial load (server) and the additions
+    // made live on this page.
     function teacherSortKey(name) {
         const normalized = String(name || '').normalize('NFD').toLowerCase();
         const withoutAccents = normalized.replace(/[\u0300-\u036f]/g, '');
@@ -94,7 +94,7 @@
         });
         renderUEs();
     }
-    // ─── Render la liste des UE ─────────────────────────
+    // ─── Render the list of UEs ─────────────────────────
     function renderUEs() {
         const container = document.getElementById('param-ue-container');
         if (!container) return;
@@ -181,7 +181,7 @@
         `;
     }
 
-    // ─── Sélection des profs (Select2) ──────────────────
+    // ─── Teacher selection (Select2) ────────────────────
     function updateModuleTeachers(modId, ueId, values) {
         const ue = ues.find(u => u.id === ueId);
         if (!ue) return;
@@ -190,8 +190,8 @@
 
         mod.teachers = values;
 
-        // Un nom saisi qui n'existait pas encore devient un nouveau prof,
-        // disponible ensuite pour tous les modules.
+        // A typed name that did not exist yet becomes a new teacher,
+        // then available for every module.
         let listChanged = false;
         values.forEach((name) => {
             if (!teachersList.includes(name)) {

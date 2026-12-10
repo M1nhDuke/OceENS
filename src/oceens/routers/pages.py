@@ -1,4 +1,4 @@
-"""Pages HTML : accueil et dashboards par role."""
+"""HTML pages: home page and per-role dashboards."""
 
 import re
 
@@ -17,16 +17,16 @@ router = APIRouter(tags=["Pages"])
 dashboard_router = APIRouter(tags=["Dashboard"], prefix="/dashboard")
 
 
-# ┌─ Route : Page d'accueil (version app.py conservée) ──────────────┐
+# ┌─ Route: Home page (app.py version kept) ──────────────────────────┐
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request, session: SessionDep):
     """
-    Page d'accueil. Si l'utilisateur est déjà connecté avec un rôle
-    valide, redirection vers son dashboard. Sinon, affichage du login.
+    Home page. If the user is already signed in with a valid
+    role, redirect to their dashboard. Otherwise, show the sign-in.
     """
     user = get_current_user(request)
     if user:
-        # Déterminer les formations autorisées pour un RP-RM
+        # Determine the programmes allowed for an RP-RM
         roles_query = session.exec(
             select(func.group_concat(Role.role))
             .join(User, Role.user_id == User.user_id, isouter=True)
@@ -51,26 +51,26 @@ async def index(request: Request, session: SessionDep):
 # └────────────────────────────────────────────────────────────────┘
  
 
-# ┌─ Route : Paramétrage (accès restreint Admin + RP-RM) ──────────────┐
+# ┌─ Route: Settings (restricted to Admin + RP-RM) ────────────────────┐
 @dashboard_router.get("/survey-create", response_class=HTMLResponse)
 def surveys_create(
     request: Request,
     session: SessionDep,
     duplicate_from: Optional[int] = None,
 ):
-    """Page de création/paramétrage d'un sondage (admin, RP).
+    """Survey creation/settings page (admin, RP).
 
-    Le paramètre optionnel `duplicate_from` pré-remplit le formulaire à partir
-    d'un sondage existant (fonction de duplication).
+    The optional `duplicate_from` parameter pre-fills the form from
+    an existing survey (duplication feature).
     """
-    # ── Sécurité : vérifier que l'utilisateur est Admin ou RP-RM ──
+    # ── Security: check that the user is an Admin or RP-RM ──
     auth_result = require_roles(request, session, ["admin", "program_manager"])
     if auth_result is None:
-        # Utilisateur non connecté ou rôle insuffisant → redirection
+        # User not signed in or role insufficient → redirect
         return RedirectResponse(url="/")
     user,roles = auth_result
 
-    # Déterminer les formations autorisées pour un RP-RM
+    # Determine the programmes allowed for an RP-RM
     allowed_programs = []
     for role in roles:
         if role.startswith("program_manager"):
@@ -78,8 +78,8 @@ def surveys_create(
 
     survey_prefill = None
     if duplicate_from is not None:
-        # La duplication est réservée aux RP-RM, même si la page de
-        # création classique reste aussi accessible aux admins.
+        # Duplication is reserved for RP-RMs, even though the standard
+        # creation page stays accessible to admins too.
         if not check_role(roles, ["program_manager","admin"]):
             return HTMLResponse(content="Accès refusé.", status_code=403)
 
@@ -99,8 +99,8 @@ def surveys_create(
         ).all()
         survey_prefill = build_survey_prefill(source_survey, source_modules)
 
-    # Admin pur (sans rôle program_manager) voit tous les templates,
-    # les autres (rprm seul ou rprm+admin) ne voient que les actifs
+    # A pure admin (without a program_manager role) sees every template,
+    # the others (rprm alone or rprm+admin) only see the active ones
     is_pure_admin = "admin" in roles and not any(
         r.startswith("program_manager") for r in roles
     )
@@ -114,9 +114,9 @@ def surveys_create(
     # Extract all distinct school years
     school_years = session.exec(select(Survey.school_year).distinct()).all()
 
-    # Extract all distinct teachers, scopés au périmètre du RPRM : un
-    # admin (sans périmètre RPRM) voit tous les profs, un RPRM ne voit
-    # que ceux déjà associés à des modules de ses formations.
+    # Extract all distinct teachers, scoped to the RPRM's scope: an
+    # admin (with no RPRM scope) sees every teacher, an RPRM only sees
+    # those already linked to modules of their programmes.
     is_unrestricted_admin = (
         allowed_programs is None or allowed_programs == []
     ) and "admin" in roles
@@ -168,7 +168,7 @@ def surveys_create(
 
 @dashboard_router.get("/student", response_class=HTMLResponse)
 async def student_dashboard(request: Request, session: SessionDep):
-    """Dashboard étudiant : liste des sondages auxquels il est convié."""
+    """Student dashboard: list of the surveys they are invited to."""
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/")
@@ -237,10 +237,10 @@ async def program_manager_dashboard(
     semester: Optional[str] = None,
     program: Optional[str] = None,
 ):
-    """Dashboard responsable de programme : sondages de ses filières.
+    """Programme manager dashboard: surveys of their programmes.
 
-    Les paramètres optionnels (année, semestre, filière) filtrent la liste
-    affichée, dans la limite du périmètre de l'utilisateur.
+    The optional parameters (year, semester, programme) filter the list
+    shown, within the limits of the user's scope.
     """
     user = get_current_user(request)
 
@@ -265,12 +265,12 @@ async def program_manager_dashboard(
         if role.startswith("program_manager"):
             allowed_programs.extend(parse_rprm_formations(role))
 
-    # # Admin sans restriction : voit toutes les filières
+    # # Admin with no restriction: sees every programme
     # if (allowed_programs is None or allowed_programs == []) and ("admin" in roles):
     #     db_programs = session.exec(select(Program)).all()
     #     program_codes = [p.code for p in db_programs]
 
-    # # RPRM : voit uniquement ses filières
+    # # RPRM: sees only their own programmes
     # else:
     program_codes = [
         p.code if hasattr(p, "code") else p for p in allowed_programs
@@ -411,10 +411,10 @@ async def campus_manager_dashboard(
     semester: Optional[str] = None,
     program: Optional[str] = None,
 ):
-    """Dashboard direction de campus : sondages fermés avec répondants.
+    """Campus manager dashboard: closed surveys with respondents.
 
-    Ce rôle consulte les résultats à l'échelle du campus sans diffuser les
-    sondages (lien questionnaire et QR code masqués côté template).
+    This role views the results at campus level without distributing the
+    surveys (questionnaire link and QR code hidden in the template).
     """
     user = get_current_user(request)
     if not user:
@@ -497,7 +497,7 @@ async def campus_manager_dashboard(
             seen_codes.add(s["program"])
             available_programs.append({"code": s["program"], "name": s["program_name"]})
     available_programs.sort(key=lambda p: p["name"])
-    # Campus manager : seulement les sondages fermés avec au moins un répondant
+    # Campus manager: only closed surveys with at least one respondent
     surveys = [
         s for s in surveys
         if s["is_closed"] and s["respondents_count"] > 0
@@ -549,10 +549,10 @@ async def teachers_analytics(
     program: Optional[str] = None,
     teacher: Optional[str] = None,
 ):
-    """Score de satisfaction agrégé par enseignant (campus_manager, RP).
+    """Satisfaction score aggregated per teacher (campus_manager, RP).
 
-    Filtrable par année, semestre, filière et enseignant, dans le périmètre
-    du rôle de l'utilisateur.
+    Filterable by year, semester, programme and teacher, within the scope
+    of the user's role.
     """
     user = get_current_user(request)
     if not user:
@@ -568,17 +568,17 @@ async def teachers_analytics(
     if not check_role(roles, ["campus_manager", "program_manager"]):
         return RedirectResponse(url="/")
 
-    # Scope : union des programmes accessibles selon les rôles de l'utilisateur
-    # (campus_manager → programmes du campus, program_manager → programmes assignés).
+    # Scope: union of the programmes reachable through the user's roles
+    # (campus_manager → the campus's programmes, program_manager → assigned programmes).
     program_codes = get_results_program_codes(session, roles)
     db_programs = session.exec(
         select(Program).where(Program.code.in_(program_codes))
     ).all()
     program_name_by_code = {p.code: p.name for p in db_programs}
 
-    # Score de satisfaction par (prof, sondage) :
-    # on filtre sur QCU_Satisfaction avec Answer.teacher renseigné
-    # (ces réponses se trouvent dans les sections ME — évaluation de module/enseignant).
+    # Satisfaction score per (teacher, survey):
+    # we filter on QCU_Satisfaction with Answer.teacher set
+    # (these answers are in the ME sections — module/teacher evaluation).
     rows = session.exec(
         select(
             Answer.teacher,
@@ -605,8 +605,8 @@ async def teachers_analytics(
         .order_by(Answer.teacher, Survey.school_year.desc(), Module.survey_id.desc())
     ).all()
 
-    # Construction de la liste complète avant filtrage (pour les menus déroulants)
-    selected_teacher = teacher or ""  # sauvegarder avant que la boucle réutilise le nom `teacher`
+    # Build the full list before filtering (for the drop-down menus)
+    selected_teacher = teacher or ""  # save it before the loop reuses the name `teacher`
     teachers_raw: dict = {}
     for teacher, survey_id, prog, sy, sem, status, total, positives in rows:
         teacher_key = teacher.title() if teacher else teacher
@@ -639,7 +639,7 @@ async def teachers_analytics(
     available_programs.sort(key=lambda p: p["name"])
     available_teachers = sorted(teachers_raw.keys(), key=teacher_sort_key)
 
-    # Filtrage des surveys par enseignant ; on écarte les enseignants sans résultat
+    # Filter the surveys by teacher; teachers with no result are left out
     filtered_teachers = []
     for t in teachers_raw.values():
         filtered_surveys = [
@@ -682,7 +682,7 @@ async def facilitator_dashboard(
     semester: Optional[str] = None,
     program: Optional[str] = None,
 ):
-    """Dashboard animateur : sondages des filières qu'il anime (filtrable)."""
+    """Facilitator dashboard: surveys of the programmes they facilitate (filterable)."""
     user = get_current_user(request)
 
     if not user:
@@ -706,12 +706,12 @@ async def facilitator_dashboard(
         if role.startswith("facilitator"):
             allowed_programs.extend(parse_rprm_formations(role))
 
-    # Admin sans restriction : voit toutes les filières
+    # Admin with no restriction: sees every programme
     # if (allowed_programs is None or allowed_programs == []) and ("admin" in roles):
     #     db_programs = session.exec(select(Program)).all()
     #     program_codes = [p.code for p in db_programs]
 
-    # Facilitator : voit uniquement ses filières
+    # Facilitator: sees only their own programmes
     # else:
     program_codes = [
         p.code if hasattr(p, "code") else p for p in allowed_programs
@@ -841,19 +841,19 @@ async def facilitator_dashboard(
     )
 
 def extract_name(email):
-    """Déduit un nom affichable depuis un mail : "jean.dupont@x" → "Jean Dupont"."""
+    """Derives a display name from an email: "jean.dupont@x" → "Jean Dupont"."""
     local_part = email.split("@")[0]
     return " ".join(local_part.split(".")).title()
 
 def extract_initials(email):
-    """Déduit les initiales depuis un mail : "jean.dupont@x" → "JD"."""
+    """Derives the initials from an email: "jean.dupont@x" → "JD"."""
     local_part = email.split("@")[0]
 
-    # (?:^|[.\-\@]) -> Groupe non capturant : début de chaîne OU un séparateur
-    # ([a-zA-Z])    -> Groupe capturant : la première lettre qui suit
+    # (?:^|[.\-\@]) -> Non-capturing group: start of string OR a separator
+    # ([a-zA-Z])    -> Capturing group: the first letter that follows
     pattern = r"(?:^|[.\-\@])([a-zA-Z])"
 
-    # Récupérer toutes les premières lettres, les concaténer en majuscules
+    # Get every first letter and join them in uppercase
     matches = re.findall(pattern, local_part)
     return "".join(matches).upper()
 
@@ -866,7 +866,7 @@ async def admin_dashboard(
     semester: Optional[str] = None,
     program: Optional[str] = None,
 ):
-    """Dashboard administrateur : vue globale de tous les sondages (filtrable)."""
+    """Administrator dashboard: global view of every survey (filterable)."""
     user = get_current_user(request)
 
     if not user:

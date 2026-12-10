@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
-# uv installe les dépendances depuis uv.lock : mêmes versions que sur un poste
-# de développement, sans résolution au moment du build.
+# uv installs the dependencies from uv.lock: the same versions as on a
+# development machine, with no resolution at build time.
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /bin/
 
 WORKDIR /app
@@ -14,28 +14,28 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 
-# Les dépendances d'abord, sans le projet : cette couche reste en cache tant
-# que le lock ne change pas, et une modification du code ne la refait pas.
+# Dependencies first, without the project: this layer stays cached as long
+# as the lock does not change, and a code change does not rebuild it.
 COPY pyproject.toml uv.lock .python-version README.md ./
 RUN uv sync --frozen --no-install-project
 
-# Tout le code applicatif vit sous src/oceens : un seul COPY, templates,
-# fichiers statiques et CSV de seed compris.
+# All the application code lives under src/oceens: a single COPY, templates,
+# static files and seed CSVs included.
 COPY src ./src
 RUN uv sync --frozen
 
-# Le répertoire database/ est créé automatiquement par database.py au démarrage.
-# Monter /app/database comme volume pour persister la base SQLite entre les redémarrages.
-# Le fichier .env ne doit PAS être copié dans l'image : fournir les secrets via
-# --env-file .env au lancement (docker run) ou via les variables d'environnement.
+# The database/ directory is created automatically by database.py at startup.
+# Mount /app/database as a volume to keep the SQLite database across restarts.
+# The .env file must NOT be copied into the image: provide the secrets with
+# --env-file .env at launch (docker run) or through environment variables.
 
-# L'image tourne toujours derrière un proxy qui termine TLS (App Service, un
-# reverse proxy…), et l'adresse de ce proxy, vue du conteneur, n'est connue
-# qu'au déploiement. uvicorn croit donc `X-Forwarded-Proto` de toute adresse :
-# sans cela, il ne le croit que de 127.0.0.1, et les pages lient leurs CSS en
-# http://, que le navigateur bloque sur une page en HTTPS. Un déploiement qui
-# connaît l'adresse de son proxy la donne à la place (`-e FORWARDED_ALLOW_IPS=…`).
+# The image always runs behind a proxy that terminates TLS (App Service, a
+# reverse proxy…), and that proxy's address, as seen from the container, is only
+# known at deploy time. So uvicorn trusts `X-Forwarded-Proto` from any address:
+# without this, it only trusts it from 127.0.0.1, and pages link their CSS over
+# http://, which the browser blocks on an HTTPS page. A deployment that
+# knows its proxy's address passes it instead (`-e FORWARDED_ALLOW_IPS=…`).
 ENV FORWARDED_ALLOW_IPS="*"
 
-# `oceens` est le point d'entrée installé avec le paquet (uvicorn sur 0.0.0.0:8000).
+# `oceens` is the entry point installed with the package (uvicorn on 0.0.0.0:8000).
 CMD ["oceens"]

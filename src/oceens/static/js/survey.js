@@ -5,7 +5,7 @@
 
 const SurveyModule = {
 
-    // Mots-clés pour détecter SATISFAIT
+    // Keywords to detect SATISFIED
     SATISFIED_KEYWORDS: ['très satisfait', 'very satisfied', 'plutôt satisfait', 'somewhat satisfied', 'totalement satisfait', 'totally satisfied'],
 
     // ─── Init ───────────────────────────────────────────
@@ -17,7 +17,7 @@ const SurveyModule = {
         this.setupLiveValidationClear();
         this.updateProgress();
     },
-    // ─── Gestion de l'accès (sondage fermé ou déjà répondu) ──
+    // ─── Access handling (survey closed or already answered) ──
     setupAccessState() {
         const form = document.getElementById('questionnaire-form');
         const btn = document.getElementById('btn-submit');
@@ -48,7 +48,7 @@ const SurveyModule = {
             field.disabled = true;
         });
     },
-    // ─── Limiter les checkboxes QCM à 3 max ─────────────
+    // ─── Limit the multiple-choice checkboxes to 3 max ──
     setupCheckboxLimits() {
         document.querySelectorAll('input[type="checkbox"][data-max]').forEach(cb => {
             cb.addEventListener('change', function () {
@@ -74,9 +74,9 @@ const SurveyModule = {
         });
     },
 
-    // ─── Configurer la révélation séquentielle ──────────
+    // ─── Set up the sequential reveal ───────────────────
     setupSequentialReveal() {
-        // Écouter les réponses sur les questions intermédiaires pour révéler la suivante
+        // Listen for answers on the intermediate questions to reveal the next one
         document.querySelectorAll('.question-block[data-q-role="middle"]').forEach(block => {
             const inputs = block.querySelectorAll('input[type="radio"], input[type="checkbox"]');
             const textarea = block.querySelector('textarea.open-answer');
@@ -97,7 +97,7 @@ const SurveyModule = {
         });
     },
 
-    // ─── Retirer la surbrillance d'erreur quand l'utilisateur répond ──
+    // ─── Remove the error highlight when the user answers ──
     setupLiveValidationClear() {
         document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(input => {
             input.addEventListener('change', () => {
@@ -157,7 +157,7 @@ const SurveyModule = {
         if (text) text.textContent = percent + '% complété';
     },
 
-    // ─── Helper : vérifier si un élément est dans un conteneur masqué ──
+    // ─── Helper: check whether an element is inside a hidden container ──
     isInsideHiddenContainer(el) {
         let parent = el.parentElement;
         while (parent) {
@@ -168,7 +168,7 @@ const SurveyModule = {
     },
 
     // ─── Logique de satisfaction ─────────────────────────
-    // Appelé quand Q1 (satisfaction globale) est répondue
+    // Called when Q1 (overall satisfaction) is answered
     handleSatisfaction(radio) {
         if (!radio.checked) // Prevent invalid call
             return;
@@ -177,7 +177,7 @@ const SurveyModule = {
             ? radio.dataset.isPositive === 'true'
             : this.SATISFIED_KEYWORDS.some(kw => value.includes(kw));
 
-        // Trouver le groupe de satisfaction (section ou module-prof)
+        // Find the satisfaction group (section or module-teacher)
         const group = radio.closest('[data-satisfaction-group]');
         if (!group) return;
 
@@ -186,12 +186,12 @@ const SurveyModule = {
         const lastBlock = group.querySelector('.question-block[data-q-role="last"]');
 
         if (isSatisfied) {
-            // SATISFAIT : masquer les intermédiaires, afficher la dernière
+            // SATISFIED: hide the intermediate questions, show the last one
             middleBlocks.forEach(b => {
                 b.classList.add('q-hidden');
                 b.classList.remove('q-visible');
                 b.classList.remove('missing-answer');
-                // Réinitialiser les réponses intermédiaires
+                // Reset the intermediate answers
                 b.querySelectorAll('input[type="radio"]:checked').forEach(r => r.checked = false);
                 b.querySelectorAll('input[type="checkbox"]:checked').forEach(c => c.checked = false);
                 b.querySelectorAll('textarea').forEach(t => t.value = '');
@@ -202,26 +202,26 @@ const SurveyModule = {
                 lastBlock.classList.remove('missing-answer');
             }
         } else {
-            // INSATISFAIT : afficher Q2, masquer les suivants et la dernière
+            // UNSATISFIED: show Q2, hide the following ones and the last one
             if (lastBlock) {
                 lastBlock.classList.add('q-hidden');
                 lastBlock.classList.remove('q-visible');
                 lastBlock.classList.remove('missing-answer');
-                // Réinitialiser la dernière
+                // Reset the last one
                 lastBlock.querySelectorAll('textarea').forEach(t => t.value = '');
             }
 
             let showNext = true;
             middleBlocks.forEach((b, idx) => {
                 if (idx === 0) {
-                    // Afficher la première question intermédiaire (Q2)
+                    // Show the first intermediate question (Q2)
                     b.classList.remove('q-hidden');
                     b.classList.add('q-visible');
                 } else {
-                    // Masquer les suivantes, on les révèle séquentiellement
+                    // Hide the following ones, they are revealed one after another
                     b.classList.add('q-hidden');
                     b.classList.remove('q-visible');
-                    // Réinitialiser
+                    // Reset
                     b.querySelectorAll('input[type="radio"]:checked').forEach(r => r.checked = false);
                     b.querySelectorAll('input[type="checkbox"]:checked').forEach(c => c.checked = false);
                     b.querySelectorAll('textarea').forEach(t => t.value = '');
@@ -232,7 +232,7 @@ const SurveyModule = {
         this.updateProgress();
     },
 
-    // ─── Révéler la question suivante dans le mode séquentiel ──
+    // ─── Reveal the next question in sequential mode ──
     revealNextQuestion(currentBlock) {
         const group = currentBlock.closest('[data-satisfaction-group]');
         if (!group) return;
@@ -290,7 +290,7 @@ const SurveyModule = {
 
         document.querySelectorAll(`.exclusive-prof-block[data-module-id="${moduleId}"]`).forEach(block => {
             block.style.display = 'none';
-            // Réinitialiser les réponses des profs non sélectionnés
+            // Reset the answers of the teachers not selected
             if (block.dataset.prof !== selectedProf) {
                 block.querySelectorAll('input[type="radio"]:checked').forEach(r => r.checked = false);
                 block.querySelectorAll('input[type="checkbox"]:checked').forEach(c => c.checked = false);
@@ -309,28 +309,28 @@ const SurveyModule = {
         this.updateProgress();
     },
 
-    // ─── Validation des réponses obligatoires ───────────
+    // ─── Validation of required answers ─────────────────
     validateForm() {
         const form = document.getElementById('questionnaire-form');
         if (!form) return { valid: true, missingBlocks: [] };
 
         const missingBlocks = [];
 
-        // Parcourir tous les question-block visibles
+        // Go through every visible question-block
         const allBlocks = form.querySelectorAll('.question-block');
 
         allBlocks.forEach(block => {
-            // Ignorer les blocs masqués (q-hidden ou dans un conteneur display:none)
+            // Skip hidden blocks (q-hidden or inside a display:none container)
             if (block.classList.contains('q-hidden')) return;
             if (this.isInsideHiddenContainer(block)) return;
 
-            // Le caractère facultatif vient explicitement des données de la question.
+            // Whether a question is optional comes explicitly from the question's data.
             if (block.dataset.optional === 'true') return;
 
-            // Ignorer les blocs de sélection exclusive de prof (ce sont des sélecteurs, pas des questions de contenu)
+            // Skip the exclusive teacher-selection blocks (they are selectors, not content questions)
             if (block.classList.contains('exclusive-prof-select')) return;
 
-            // Vérifier si le bloc a une réponse
+            // Check whether the block has an answer
             const hasRadio = block.querySelectorAll('input[type="radio"]').length > 0;
             const hasCheckbox = block.querySelectorAll('input[type="checkbox"]').length > 0;
             const hasTextarea = block.querySelector('textarea.open-answer') !== null;
@@ -373,10 +373,10 @@ const SurveyModule = {
 
     // ─── Afficher les erreurs de validation ─────────────
     showValidationErrors(missingBlocks) {
-        // Retirer les surbrillances précédentes
+        // Remove the previous highlights
         document.querySelectorAll('.missing-answer').forEach(el => el.classList.remove('missing-answer'));
 
-        // Ajouter la surbrillance sur les blocs manquants
+        // Add the highlight on the missing blocks
         missingBlocks.forEach(block => {
             block.classList.add('missing-answer');
         });
@@ -391,7 +391,7 @@ const SurveyModule = {
             }
         }
 
-        // Scroller vers la première question manquante
+        // Scroll to the first missing question
         if (missingBlocks.length > 0) {
             setTimeout(() => {
                 missingBlocks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -406,13 +406,13 @@ const SurveyModule = {
         document.querySelectorAll('.missing-answer').forEach(el => el.classList.remove('missing-answer'));
     },
 
-    // ─── Collecte des réponses ──────────────────────────
+    // ─── Collecting the answers ─────────────────────────
     collectResponses() {
         const answers = [];
         const form = document.getElementById('questionnaire-form');
         if (!form) return answers;
 
-        // Helper : vérifier si un élément est visible
+        // Helper: check whether an element is visible
         const isVisible = (el) => {
             const block = el.closest('.question-block');
             if (block && block.classList.contains('q-hidden')) return false;
@@ -495,7 +495,7 @@ const SurveyModule = {
             return;
         }
 
-        // Masquer les erreurs précédentes
+        // Hide the previous errors
         this.hideValidationErrors();
 
         const answers = this.collectResponses();

@@ -6,16 +6,16 @@ from sqlmodel import Field, SQLModel
 
 
 class Option(SQLModel, table=True):
-    """Une option de réponse proposée pour une question à choix.
+    """An answer option offered for a choice question.
 
-    Chaque option a un libellé bilingue (FR/EN) et un indicateur `is_positive`
-    servant au calcul des statistiques de satisfaction (une réponse "positive"
-    compte favorablement dans le score).
+    Each option has a bilingual label (FR/EN) and an `is_positive` flag
+    used to compute the satisfaction statistics (a "positive" answer
+    counts in favour in the score).
     """
 
     __tablename__ = "options"
 
-    # Question à laquelle cette option appartient
+    # Question this option belongs to
     question_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -24,15 +24,15 @@ class Option(SQLModel, table=True):
             ForeignKey("questions.question_id"),
         ),
     )
-    # Clé primaire technique de l'option
+    # Technical primary key of the option
     option_id: Optional[int] = Field(
         default=None, sa_column=Column("option_id", Integer, primary_key=True)
     )
-    # Libellé de l'option en français
+    # Option label in French
     text_fr: Optional[str] = Field(default=None, sa_column=Column("text_fr", Text))
-    # Libellé de l'option en anglais
+    # Option label in English
     text_en: Optional[str] = Field(default=None, sa_column=Column("text_en", Text))
-    # 1 si l'option compte comme réponse "positive" pour le score de satisfaction
+    # 1 if the option counts as a "positive" answer for the satisfaction score
     is_positive: Optional[int] = Field(
         default=None, sa_column=Column("is_positive", Integer)
     )

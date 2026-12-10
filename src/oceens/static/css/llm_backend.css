@@ -1,8 +1,8 @@
-/* Styles communs aux écrans d'administration LLM
-   (fournisseurs, tarifs, coûts).
+/* Styles shared by the LLM administration screens
+   (providers, prices, costs).
 
-   Extraits du <style> inline de providers.html quand la partie LLM est passée
-   de un à trois écrans : trois copies du même bloc auraient dérivé. */
+   Extracted from providers.html's inline <style> when the LLM part grew
+   from one to three screens: three copies of the same block would have drifted. */
 
 .backend-main {
     max-width: 1100px;
@@ -60,8 +60,8 @@
     color: #991b1b;
 }
 
-/* Les tableaux peuvent dépasser sur mobile : ils défilent dans leur
-   conteneur plutôt que d'élargir la page entière. */
+/* Tables can overflow on mobile: they scroll inside their
+   container rather than widening the whole page. */
 .table-scroll {
     overflow-x: auto;
 }
@@ -189,7 +189,7 @@ code {
     padding: 48px 0;
 }
 
-/* Résultat du test de connexion, sous les boutons d'une ligne fournisseur */
+/* Result of the connection test, under a provider row's buttons */
 .test-result {
     display: block;
     margin-top: 6px;
@@ -262,8 +262,8 @@ code {
     gap: 8px;
 }
 
-/* Taux de change : une ligne compacte, distincte du formulaire de tarif
-   puisqu'elle ne concerne que la saisie et pas un modèle en particulier. */
+/* Exchange rate: a compact line, separate from the price form
+   since it only concerns data entry and not a particular model. */
 .rate-form {
     display: flex;
     align-items: center;
@@ -298,7 +298,7 @@ code {
     flex: 1 1 240px;
 }
 
-/* ─── Écran de coûts ──────────────────────────────────────────────────── */
+/* ─── Costs screen ─────────────────────────────────────────────────────── */
 
 .cost-tiles {
     display: grid;

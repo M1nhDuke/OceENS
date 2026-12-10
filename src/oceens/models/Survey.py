@@ -5,22 +5,22 @@ from sqlmodel import Field, SQLModel
 
 
 class Survey(SQLModel, table=True):
-    """Un sondage concret : un modèle instancié pour une filière/année/semestre.
+    """A concrete survey: a template instantiated for a programme/year/semester.
 
-    Le sondage hérite sa structure d'un `Template`, et cible une filière
-    (`program`) sur une année scolaire et un semestre donnés. Le `status`
-    pilote le cycle de vie (voir le champ ci-dessous) et `password` protège
-    éventuellement l'accès au questionnaire.
+    The survey inherits its structure from a `Template`, and targets a programme
+    (`program`) for a given school year and semester. The `status`
+    drives the lifecycle (see the field below) and `password` optionally
+    protects access to the questionnaire.
     """
 
     __tablename__ = "surveys"
 
-    # Clé primaire technique
+    # Technical primary key
     survey_id: Optional[int] = Field(
         default=None, sa_column=Column("survey_id", Integer, primary_key=True)
     )
 
-    # Modèle de sondage dont ce sondage hérite sa structure
+    # Survey template this survey inherits its structure from
     template_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -30,7 +30,7 @@ class Survey(SQLModel, table=True):
         ),
     )
 
-    # Filière ciblée par le sondage (code de programme)
+    # Programme targeted by the survey (programme code)
     program: Optional[str] = Field(
         default=None,
         sa_column=Column(
@@ -41,13 +41,13 @@ class Survey(SQLModel, table=True):
         ),
     )
 
-    # Semestre concerné (ex: "S1", "S2")
+    # Semester concerned (e.g. "S1", "S2")
     semester: Optional[str] = Field(default=None, sa_column=Column("semester", String))
-    # Statut du sondage : 1 = actif (ouvert aux réponses) / 0 = fermé
+    # Survey status: 1 = active (open for answers) / 0 = closed
     status: Optional[int] = Field(default=None, sa_column=Column("status", Integer))
-    # Année scolaire (ex: "2025-2026")
+    # School year (e.g. "2025-2026")
     school_year: Optional[str] = Field(
         default=None, sa_column=Column("school_year", String)
     )
-    # Mot de passe éventuel protégeant l'accès au questionnaire
+    # Optional password protecting access to the questionnaire
     password: Optional[str] = Field(default=None, sa_column=Column("password", String))

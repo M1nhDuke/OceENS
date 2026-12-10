@@ -1,14 +1,14 @@
-"""Peuplement initial de la base de données (seed).
+"""Initial population of the database (seed).
 
-Ce module remplit la base avec des données de départ. Sont toujours seedées, de
-façon idempotente, les données de référence dont l'application a besoin pour
-fonctionner : les filières (synchronisées depuis un CSV), le fournisseur LLM
-par défaut, le taux de change et la grille tarifaire. Le jeu de données de
-démonstration (utilisateurs, rôles, sondages, réponses...) n'est inséré QUE si
-la base est vide : les rôles seedés sont des droits sur de vrais programmes,
-qu'on ne distribue pas à une base déjà en service.
+This module fills the database with starting data. Always seeded,
+idempotently, is the reference data the application needs to
+work: the programmes (synced from a CSV), the default LLM provider,
+the exchange rate and the price list. The demo dataset
+(users, roles, surveys, answers...) is inserted ONLY if
+the database is empty: seeded roles are rights over real programmes,
+which are not handed out to a database already in service.
 
-Point d'entrée : `seed_all_if_necessary()`, appelé au démarrage de l'app.
+Entry point: `seed_all_if_necessary()`, called at app startup.
 """
 
 from sqlmodel import Session, delete, select
@@ -67,21 +67,21 @@ ADDITIONAL_STUDENT_USERS = [
 ]
 
 
-# Utilisateurs à rôle unique : (user_id, mail, rôle). Chacun porte exactement
-# un rôle scopé, ce que ne fait aucun autre utilisateur du jeu de démonstration
-# — 1 et 6 cumulent `admin` avec leur rôle métier, si bien qu'on ne pourrait
-# pas se connecter en simple animateur, responsable de programme ou direction
-# de campus. Les périmètres reprennent ceux des sondages seedés
-# (SEEDED_SURVEYS) : chacun voit des données dès sa première connexion. Le
-# campus est celui du sondage fermé, seul type de sondage qu'affiche le
-# dashboard d'une direction de campus.
+# Single-role users: (user_id, mail, role). Each carries exactly
+# one scoped role, which no other user of the demo dataset does
+# — 1 and 6 combine `admin` with their business role, so you could
+# not sign in as a plain facilitator, programme manager or campus
+# manager. The scopes match those of the seeded surveys
+# (SEEDED_SURVEYS): each one sees data from their first sign-in. The
+# campus is that of the closed survey, the only kind of survey the
+# campus manager's dashboard shows.
 #
-# Ce sont des données de démonstration, au même titre que les sondages : un
-# rôle scopé est un droit sur de vrais programmes, et l'insérer dans une base
-# déjà peuplée reviendrait à accorder ce droit à qui se connecte avec ce mail.
-# Ils ne sont donc seedés que sur une base vide, par `seed_users` (le mail) et
-# `seed_roles` (le rôle), comme le reste de la démo — d'où des identifiants
-# fixes, qui suivent le dernier du jeu de démo (ADDITIONAL_STUDENT_USERS, 22).
+# This is demo data, like the surveys: a
+# scoped role is a right over real programmes, and inserting it into an
+# already populated database would grant that right to whoever signs in with that email.
+# So they are seeded only into an empty database, by `seed_users` (the email) and
+# `seed_roles` (the role), like the rest of the demo — hence fixed
+# identifiers, following the last one of the demo set (ADDITIONAL_STUDENT_USERS, 22).
 SINGLE_ROLE_USERS = [
     (23, "oceens.facilitator@epf.fr", "facilitator:MDAI5"),
     (24, "oceens.program.manager@epf.fr", "program_manager:MDAI5"),
@@ -131,9 +131,9 @@ SEEDED_SURVEYS = [
         "program": "MDID5",
         "campus": "Troyes",
         "answers_file": "seed_answers_survey_4.csv",
-        # Fermé (0), là où les autres sont ouverts (1) : le dashboard d'une
-        # direction de campus n'affiche que les sondages fermés ayant des
-        # répondants, et resterait vide sans un sondage dans cet état.
+        # Closed (0), where the others are open (1): a campus manager's
+        # dashboard only shows closed surveys that have
+        # respondents, and would stay empty without a survey in that state.
         "status": 0,
     },
 ]
@@ -158,7 +158,7 @@ def seed_users(session: Session):
         user = User(user_id=u_data[0], mail=u_data[1])
         session.merge(
             user
-        )  # Utilisation de merge pour éviter les erreurs si l'ID existe déjà
+        )  # Using merge to avoid errors if the ID already exists
     session.commit()
 
 
@@ -178,7 +178,7 @@ def seed_roles(session: Session):
         role = Role(user_id=r_data[0], role=r_data[1])
         session.merge(
             role
-        )  # Utilisation de merge pour éviter les erreurs si l'ID existe déjà
+        )  # Using merge to avoid errors if the ID already exists
     session.commit()
 
 
@@ -203,13 +203,13 @@ def seed_sections(session: Session):
         {"template_id": 1, "section_id": 3, "name": "Module / Enseignant","order": 3, "section_type": "ME"},
         {"template_id": 1, "section_id": 4, "name": "Recommandation",     "order": 4, "section_type": "R"},
 
-        # ── Template 2 : Sondage_Court (version allégée) ─────────────────
+        # ── Template 2: Sondage_Court (short version) ────────────────────
         {"template_id": 2, "section_id": 5, "name": "Campus",             "order": 1, "section_type": "C"},
         {"template_id": 2, "section_id": 6, "name": "Formation",          "order": 2, "section_type": "P"},
         {"template_id": 2, "section_id": 7, "name": "Module / Enseignant","order": 3, "section_type": "ME"},
         {"template_id": 2, "section_id": 8, "name": "Recommandation",     "order": 4, "section_type": "R"},
 
-        # ── Template 3 : Évaluation_Pédagogique (modules uniquement) ─────
+        # ── Template 3: Évaluation_Pédagogique (modules only) ────────────
         {"template_id": 3, "section_id": 9,  "name": "Module / Enseignant","order": 1, "section_type": "ME"},
         {"template_id": 3, "section_id": 10, "name": "Recommandation",     "order": 2, "section_type": "R"},
     ]
@@ -394,8 +394,8 @@ def seed_questions(session: Session):
          "Would you recommend this program to a friend or colleague?", False),
     ]
 
-    # ── Template 3 : Évaluation_Pédagogique ──────────────────────────────
-    # section_id 9 (ME) : 5 questions
+    # ── Template 3: Évaluation_Pédagogique ───────────────────────────────
+    # section_id 9 (ME): 5 questions
     questions_data += [
         (9, "QCU_Attendance",      "FR_EN",
          "Avez-vous participé à ce module ?",
@@ -577,10 +577,10 @@ def seed_options(session: Session):
 
 
 def _normalize_header(value: str) -> str:
-    """Normalise un en-tête de colonne CSV pour comparaison robuste.
+    """Normalises a CSV column header for robust comparison.
 
-    Minuscules, accents retirés, espaces → underscores. Permet de retrouver une
-    colonne quelle que soit sa casse ou son accentuation ("Numéro" == "numero").
+    Lowercase, accents removed, spaces → underscores. Finds a
+    column whatever its case or accents ("Numéro" == "numero").
     """
     return (
         (value or "")
@@ -595,15 +595,15 @@ def _normalize_header(value: str) -> str:
 
 
 def _get_csv_value(row: dict, *possible_names: str) -> str:
-    """Récupère une valeur de ligne CSV en tolérant les variantes d'en-tête.
+    """Gets a value from a CSV row, tolerating header variants.
 
-    Essaie plusieurs noms de colonne possibles (après normalisation) et renvoie
-    la première valeur trouvée, ou "" si aucune ne correspond.
+    Tries several possible column names (after normalisation) and returns
+    the first value found, or "" if none matches.
     """
-    # Réindexer la ligne avec des clés normalisées
+    # Re-index the row with normalised keys
     normalized_row = {_normalize_header(key): value for key, value in row.items()}
 
-    # Tester chaque nom candidat jusqu'à en trouver un présent
+    # Try each candidate name until one is found
     for name in possible_names:
         key = _normalize_header(name)
         if key in normalized_row:
@@ -688,10 +688,10 @@ def seed_surveys(session: Session):
 
 
 def seed_modules(session: Session):
-    """Remplit la table modules.
+    """Fills the modules table.
 
-    Chaque tuple : (module_id, name, teacher, ue, <inutilisé, ancien flag UE
-    optionnelle>, one_teacher_in_list, template_id, <inutilisé>).
+    Each tuple: (module_id, name, teacher, ue, <unused, old optional UE
+    flag>, one_teacher_in_list, template_id, <unused>).
     """
     modules_data = [
         (
@@ -999,24 +999,24 @@ DEFAULT_PROVIDER_NAME = "Ollama EPF"
 
 
 def _setting(name, default):
-    """Valeur de la variable d'environnement `name`, `default` si absente ou vide."""
+    """Value of the environment variable `name`, `default` if absent or empty."""
     return os.environ.get(name, "").strip() or default
 
 
 def seed_llm_providers(session: Session):
-    """Crée le fournisseur LLM par défaut s'il n'existe pas.
+    """Creates the default LLM provider if it does not exist.
 
-    Le déploiement le décrit par quatre variables d'environnement
-    (`DEFAULT_PROVIDER_*`, voir `.env.example`) ; chacune, absente ou vide,
-    garde la valeur historique : le LLM de l'école (locallm). Aucun de ces
-    noms ne commence par `LLM_` ni ne finit par `_API_KEY` : un fournisseur ne
-    peut pas lire l'une de ces variables comme sa clé.
+    The deployment describes it with four environment variables
+    (`DEFAULT_PROVIDER_*`, see `.env.example`); each one, if absent or empty,
+    keeps the historical value: the school's LLM (locallm). None of these
+    names starts with `LLM_` or ends with `_API_KEY`: a provider cannot
+    read one of these variables as its key.
 
-    Relançable sans doublon : la présence est testée sur `name`, qui sert de
-    clé fonctionnelle. Une ligne existante n'est jamais modifiée, même si les
-    variables ont changé : un administrateur a pu la corriger à la main.
-    Aucune clé d'API n'est écrite ici, uniquement le nom de la variable
-    d'environnement qui la porte.
+    Can be rerun without duplicates: presence is tested on `name`, which serves as
+    the functional key. An existing row is never modified, even if the
+    variables have changed: an administrator may have fixed it by hand.
+    No API key is written here, only the name of the environment
+    variable that holds it.
     """
 
     existing = session.exec(
@@ -1040,39 +1040,39 @@ def seed_llm_providers(session: Session):
     session.commit()
 
 
-# Tarifs de départ. Format :
-#   (modèle, forfait_min, forfait_max, prix_entrée_Mtok, prix_sortie_Mtok, note)
+# Starting prices. Format:
+#   (model, fee_min, fee_max, input_price_Mtok, output_price_Mtok, note)
 #
-# Le forfait est par génération ; les prix au token sont par million. Les deux
-# s'additionnent. **Tous les montants sont en euros.**
+# The flat fee is per generation; token prices are per million. The two
+# add up. **All amounts are in euros.**
 #
-# Le LLM de l'école n'est pas gratuit : auto-hébergé ne veut pas dire sans
-# coût. GPU, électricité et amortissement du serveur reviennent à 2 à 5
-# centimes par synthèse, tout inclus — d'où un forfait en fourchette plutôt
-# qu'un prix au token.
+# The school's LLM is not free: self-hosted does not mean
+# free of cost. GPU, electricity and server depreciation come to 2 to 5
+# cents per summary, all included — hence a flat fee as a range rather
+# than a per-token price.
 #
-# Les tarifs Anthropic sont publiés en dollars par million de tokens : ils sont
-# convertis ici une fois, au taux par défaut. À revérifier en administration —
-# le taux comme la grille bougent.
+# Anthropic's prices are published in dollars per million tokens: they are
+# converted here once, at the default rate. Re-check them in the admin —
+# both the rate and the price list change.
 #
-# Les autres fournisseurs (OpenAI, Mistral, Groq…) sont laissés à saisir dans
-# `/backend/llm/prices` : inventer un tarif afficherait un montant faux avec
-# l'autorité d'un montant réel.
+# The other providers (OpenAI, Mistral, Groq…) are left to be entered in
+# `/backend/llm/prices`: inventing a price would show a wrong amount with
+# the authority of a real one.
 #
-# `provider_id` reste NULL : ces tarifs valent pour le nom de modèle quel que
-# soit l'endpoint qui le sert.
+# `provider_id` stays NULL: these prices apply to the model name whatever
+# endpoint serves it.
 _ANTHROPIC_USD_PER_MTOK = (
     ("claude-opus-5", 5.00, 25.00),
     ("claude-sonnet-5", 3.00, 15.00),
     ("claude-haiku-4-5", 1.00, 5.00),
 )
 
-# Coût « tout inclus » d'une génération sur le serveur auto-hébergé de l'école.
+# "All included" cost of one generation on the school's self-hosted server.
 EPF_FLAT_COST_EUR = (0.02, 0.05)
 
 
 def default_model_prices(usd_to_eur=DEFAULT_USD_TO_EUR):
-    """Construit la grille de départ, en euros, pour un taux donné."""
+    """Builds the starting price list, in euros, for a given rate."""
     prices = [
         (
             "gemma4:26b",
@@ -1098,14 +1098,14 @@ def default_model_prices(usd_to_eur=DEFAULT_USD_TO_EUR):
 
 
 def seed_model_prices(session: Session):
-    """Insère les tarifs connus, sans écraser ceux déjà saisis.
+    """Inserts the known prices, without overwriting those already entered.
 
-    Relançable : la présence est testée sur le couple (modèle, fournisseur
-    générique). Un tarif corrigé à la main en administration n'est donc jamais
-    réécrit au redémarrage suivant.
+    Can be rerun: presence is tested on the pair (model, generic
+    provider). A price corrected by hand in the admin is therefore never
+    rewritten at the next restart.
     """
-    # Le taux enregistré prime : si l'administrateur l'a ajusté, un modèle
-    # ajouté plus tard doit être converti au même taux que les autres.
+    # The stored rate wins: if the administrator adjusted it, a model
+    # added later must be converted at the same rate as the others.
     usd_to_eur = get_usd_to_eur(session)
 
     for model, flat_min, flat_max, price_in, price_out, note in default_model_prices(
@@ -1136,7 +1136,7 @@ def seed_model_prices(session: Session):
 
 
 def seed_settings(session: Session):
-    """Enregistre le taux de change par défaut s'il n'existe pas encore."""
+    """Stores the default exchange rate if it does not exist yet."""
     if session.get(Setting, USD_TO_EUR_KEY) is None:
         set_setting(
             session,
@@ -1147,10 +1147,10 @@ def seed_settings(session: Session):
 
 
 def seed_prompts(session: Session):
-    """Remplit la table prompts.
+    """Fills the prompts table.
 
-    Le prompt ne nomme aucun modèle : la synthèse prend alors celui du
-    fournisseur, que `seed_llm_providers` lit dans `DEFAULT_PROVIDER_MODEL`.
+    The prompt names no model: the summary then uses the
+    provider's, which `seed_llm_providers` reads from `DEFAULT_PROVIDER_MODEL`.
     """
 
     prompt = Prompt(
@@ -1168,36 +1168,36 @@ Réponses : ```{ANSWERS}```
     )
     session.merge(
         prompt
-    )  # Utilisation de merge pour éviter les erreurs si l'ID existe déjà
+    )  # Using merge to avoid errors if the ID already exists
     session.commit()
 
 
 def seed_all_if_necessary():
-    """Point d'entrée du seed, appelé au démarrage de l'application.
+    """Seed entry point, called when the application starts.
 
-    Toujours exécuté : synchro des filières, du fournisseur LLM par défaut, du
-    taux de change et de la grille tarifaire (idempotents). Le jeu de données
-    de démo n'est inséré que si la base est vide (test: présence d'au moins un
-    utilisateur).
+    Always run: sync of the programmes, the default LLM provider, the
+    exchange rate and the price list (idempotent). The demo dataset
+    is inserted only if the database is empty (test: at least one
+    user exists).
     """
     with Session(engine) as session:
-        # Toujours synchroniser les programmes depuis le CSV
+        # Always sync the programmes from the CSV
         seed_programs(session)
 
-        # Toujours garantir la présence du fournisseur LLM par défaut : les
-        # bases déjà déployées doivent l'obtenir sans repasser par un seed
-        # complet. La fonction est idempotente.
+        # Always make sure the default LLM provider exists: databases
+        # already deployed must get it without going through a full
+        # seed. The function is idempotent.
         seed_llm_providers(session)
 
-        # Le taux de change avant la grille : `seed_model_prices` le lit pour
-        # convertir les tarifs publiés en dollars.
+        # The exchange rate before the price list: `seed_model_prices` reads it to
+        # convert prices published in dollars.
         seed_settings(session)
 
-        # Idem pour la grille tarifaire : les bases déjà déployées doivent
-        # obtenir les tarifs connus sans repasser par un seed complet.
+        # Same for the price list: databases already deployed must
+        # get the known prices without going through a full seed.
         seed_model_prices(session)
 
-        # Seeder le reste uniquement si la base est vide
+        # Seed the rest only if the database is empty
         database_is_empty = session.query(User).first() is None
 
         if database_is_empty:

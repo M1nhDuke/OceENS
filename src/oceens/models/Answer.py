@@ -4,25 +4,25 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, String, Text
 from sqlmodel import Field, SQLModel
 
 class Answer(SQLModel, table=True):
-    """Une réponse individuelle à une question, au sein d'une soumission.
+    """One individual answer to a question, within a submission.
 
-    Une soumission (`Submission`) regroupe toutes les réponses d'un étudiant à
-    un sondage. Selon le type de question :
-    - question à choix : `option_id` est renseigné (l'option choisie) ;
-    - question ouverte (verbatim) : `value` contient le texte libre.
-    `module_id`/`teacher` précisent l'enseignement concerné pour les sections
-    module/enseignant.
+    A submission (`Submission`) groups all of a student's answers to
+    a survey. Depending on the question type:
+    - choice question: `option_id` is set (the chosen option);
+    - open question (free text): `value` holds the free text.
+    `module_id`/`teacher` specify the teaching concerned for the
+    module/teacher sections.
     """
 
     __tablename__ = "answers"
 
-    # Clé primaire technique auto-incrémentée
+    # Auto-incremented technical primary key
     answer_id: Optional[int] = Field(
         default=None,
         sa_column=Column("answer_id", Integer, primary_key=True, autoincrement=True),
     )
 
-    # Soumission à laquelle appartient cette réponse (obligatoire)
+    # Submission this answer belongs to (required)
     submission_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -33,7 +33,7 @@ class Answer(SQLModel, table=True):
         ),
     )
 
-    # Module/enseignement concerné (null pour les questions hors module)
+    # Course/teaching concerned (null for questions outside a module)
     module_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -44,23 +44,23 @@ class Answer(SQLModel, table=True):
         ),
     )
 
-    # Nom de l'enseignant concerné (copié pour l'agrégation des scores profs)
+    # Name of the teacher concerned (copied for aggregating teacher scores)
     teacher: Optional[str] = Field(
         default=None,
         sa_column=Column("teacher", String, nullable=True),
     )
 
-    # Question à laquelle on répond
+    # Question being answered
     question_id: Optional[int] = Field(
         default=None,
         sa_column=Column("question_id", Integer, ForeignKey("questions.question_id")),
     )
 
-    # Option choisie (pour les questions à choix ; null pour un verbatim)
+    # Chosen option (for choice questions; null for free text)
     option_id: Optional[int] = Field(
         default=None,
         sa_column=Column("option_id", Integer, ForeignKey("options.option_id")),
     )
 
-    # Valeur texte libre (pour les questions ouvertes ; null pour un choix)
+    # Free text value (for open questions; null for a choice)
     value: Optional[str] = Field(default=None, sa_column=Column("value", Text))

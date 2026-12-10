@@ -4,19 +4,19 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, String, Text
 from sqlmodel import Field, SQLModel
 
 class Summary(SQLModel, table=True):
-    """Synthèse LLM des verbatims, générée de façon asynchrone.
+    """LLM summary of free-text answers, generated asynchronously.
 
-    Le daemon `oceens.summaries_generator_daemon` traite les lignes en attente et
-    remplit `summary_text` (HTML) et `metadata_text`. Le champ `http_status`
-    sert de marqueur d'état de la file :
-    - 0 : en attente de génération ;
-    - 200 : synthèse générée avec succès ;
-    - 504 / autre : échec (timeout, modèle introuvable...).
+    The `oceens.summaries_generator_daemon` daemon processes the pending rows and
+    fills `summary_text` (HTML) and `metadata_text`. The `http_status` field
+    serves as the queue's state marker:
+    - 0: waiting to be generated;
+    - 200: summary generated successfully;
+    - 504 / other: failed (timeout, model not found...).
     """
 
     __tablename__ = "summaries"
 
-    # Clé primaire technique auto-incrémentée
+    # Auto-incremented technical primary key
     summary_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -27,7 +27,7 @@ class Summary(SQLModel, table=True):
         ),
     )
 
-    # Sondage concerné par la synthèse (obligatoire)
+    # Survey the summary concerns (required)
     survey_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -38,7 +38,7 @@ class Summary(SQLModel, table=True):
         ),
     )
 
-    # Module concerné (null si la synthèse ne cible pas un module précis)
+    # Module concerned (null if the summary does not target a specific module)
     module_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -49,49 +49,49 @@ class Summary(SQLModel, table=True):
         ),
     )
 
-    # Enseignant concerné (null si non applicable)
+    # Teacher concerned (null if not applicable)
     teacher: Optional[str] = Field(
         default=None,
         sa_column=Column("teacher", String, ForeignKey("modules.teacher"), nullable=True),
     )
 
-    # Question dont on synthétise les verbatims
+    # Question whose free-text answers are summarised
     question_id: Optional[int] = Field(
         default=None,
         sa_column=Column("question_id", Integer, ForeignKey("questions.question_id")),
     )
 
-    # Prompt LLM utilisé pour générer cette synthèse
+    # LLM prompt used to generate this summary
     prompt_id: Optional[int] = Field(
         default=None,
         sa_column=Column("prompt_id", Integer, ForeignKey("prompts.prompt_id")),
     )
 
-    # État de la file : 0 = à générer, 200 = OK, 504/autre = échec
+    # Queue state: 0 = to generate, 200 = OK, 504/other = failed
     http_status: Optional[int] = Field(
         default=None, sa_column=Column("http_status", Integer)
     )
 
-    # Texte de la synthèse (HTML rendu depuis le markdown du LLM)
+    # Summary text (HTML rendered from the LLM's markdown)
     summary_text: Optional[str] = Field(sa_column=Column("summary_text", Text))
 
-    # Métadonnées de génération (modèle, durée, nb de tokens...) au format texte
+    # Generation metadata (model, duration, token count...) as text
     metadata_text: Optional[str] = Field(sa_column=Column("metadata_text", Text))
 
-    # ─── Consommation, pour le calcul de coût ────────────────────────────────
+    # ─── Usage, for computing cost ───────────────────────────────────────────
     #
-    # `metadata_text` porte déjà le modèle et le débit, mais sous forme de
-    # phrase : impossible d'en faire une somme. Ces trois colonnes stockent la
-    # consommation réelle renvoyée par le fournisseur, seule base honnête d'un
-    # coût — le tarif, lui, vit dans `llm_model_prices` et peut donc être
-    # corrigé après coup sans réécrire l'historique.
+    # `metadata_text` already carries the model and the throughput, but as a
+    # sentence: impossible to sum. These three columns store the
+    # real usage returned by the provider, the only honest basis for a
+    # cost — the price itself lives in `llm_model_prices` and can therefore be
+    # corrected afterwards without rewriting history.
     #
-    # NULL = information non fournie (synthèses générées avant cette
-    # fonctionnalité, ou fournisseur qui n'expose pas ses compteurs). Le coût
-    # est alors marqué inconnu, jamais estimé.
+    # NULL = information not provided (summaries generated before this
+    # feature, or a provider that does not expose its counters). The cost
+    # is then marked unknown, never estimated.
 
-    # Modèle réellement utilisé, tel que renvoyé par le fournisseur. Stocké ici
-    # car le prompt a pu changer de modèle depuis la génération.
+    # Model actually used, as returned by the provider. Stored here
+    # because the prompt may have changed model since generation.
     model_used: Optional[str] = Field(
         default=None, sa_column=Column("model_used", String)
     )

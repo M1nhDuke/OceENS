@@ -3,20 +3,20 @@ from sqlmodel import Field, SQLModel
 
 
 class Stat(SQLModel, table=True):
-    """Définition (métadonnées) d'une statistique affichable.
+    """Definition (metadata) of a displayable statistic.
 
-    Décrit COMMENT présenter une stat : échelle de couleur, libellés, suffixe
-    (ex: "%"), à quel type de section elle s'applique. Les valeurs concrètes
-    par sondage sont stockées à part dans `stat_values`.
+    Describes HOW to present a stat: colour scale, labels, suffix
+    (e.g. "%"), which section type it applies to. The actual values
+    per survey are stored separately in `stat_values`.
     """
 
     __tablename__ = "stats"
 
-    # Nom de la stat = clé primaire (ex: "NPS", "satisfaction")
+    # Name of the stat = primary key (e.g. "NPS", "satisfaction")
     name: str = Field(
         sa_column=Column("name", String, primary_key=True)
     )
-    # Échelle de couleur utilisée pour l'affichage (seuils de couleur)
+    # Colour scale used for display (colour thresholds)
     color_scale: str = Field(
         sa_column=Column("color_scale", String, nullable=False)
     )
@@ -24,19 +24,19 @@ class Stat(SQLModel, table=True):
     section_type: str = Field(
         sa_column=Column("section_type", String, nullable=False)
     )
-    # Libellé court (affichage compact)
+    # Short label (compact display)
     short: str = Field(
         sa_column=Column("short", String, nullable=False)
     )
-    # Libellé complet de la stat
+    # Full label of the stat
     label: str = Field(
         sa_column=Column("label", String, nullable=False)
     )
-    # Suffixe affiché après la valeur (ex: "%", "/10")
+    # Suffix shown after the value (e.g. "%", "/10")
     suffix: str = Field(
         sa_column=Column("suffix", String, nullable=False)
     )
-    # 1 pour afficher explicitement le taux de réponses positives
+    # 1 to show the rate of positive answers explicitly
     show_explicit_positive: int = Field(
         sa_column=Column("show_explicit_positive", Integer, nullable=False)
     )

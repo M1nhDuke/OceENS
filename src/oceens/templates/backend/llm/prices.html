@@ -50,8 +50,8 @@
             inventé.
         </p>
 
-        {# Le taux ne sert qu'à la saisie : il convertit un tarif entré en dollars.
-           Le modifier ne réécrit pas les tarifs déjà enregistrés. #}
+        {# The rate is only used at entry: it converts a price entered in dollars.
+           Changing it does not rewrite the prices already saved. #}
         <form method="POST" action="/backend/llm/settings/rate" class="rate-form">
             <label for="usd_to_eur">Taux dollar → euro</label>
             <input type="text" name="usd_to_eur" id="usd_to_eur" value="{{ usd_to_eur }}">
@@ -112,7 +112,7 @@
 
         <h2 class="section-title" id="form-title">Ajouter un tarif</h2>
         <form method="POST" action="/backend/llm/prices/save" class="price-form">
-            {# Vide en création, rempli par « Modifier » : le même formulaire sert aux deux. #}
+            {# Empty when creating, filled by "Edit": the same form serves both. #}
             <input type="hidden" name="price_id" id="price_id" value="">
 
             <div class="field">
@@ -176,8 +176,8 @@
     </div>
 
     <script>
-        // Recharge le formulaire avec un tarif existant : « Modifier » ne fait
-        // que pré-remplir, l'enregistrement passe par la même route que la création.
+        // Reloads the form with an existing price: "Edit" only
+        // pre-fills it, saving goes through the same route as creation.
         function editPrice(button) {
             document.getElementById('price_id').value = button.dataset.priceId;
             document.getElementById('model').value = button.dataset.model;
@@ -187,8 +187,8 @@
             document.getElementById('input_price_per_mtok').value = button.dataset.input;
             document.getElementById('output_price_per_mtok').value = button.dataset.output;
             document.getElementById('note').value = button.dataset.note;
-            // Les valeurs relues sont déjà en euros : repasser la devise sur EUR
-            // évite une seconde conversion à l'enregistrement.
+            // The values read back are already in euros: switching the currency back to EUR
+            // avoids a second conversion when saving.
             document.getElementById('currency').value = 'EUR';
 
             document.getElementById('form-title').textContent =

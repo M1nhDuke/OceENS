@@ -1,17 +1,17 @@
-"""Schéma SQLModel, un fichier par table.
+"""SQLModel schema, one file per table.
 
-Sans ce fichier, `models/` serait un paquet-espace de noms implicite : une
-instruction comme `from models import User` résoudrait alors vers le
-*module* `models/User.py` plutôt que vers la classe `User` qu'il contient,
-et tout appel `User(mail=...)` échouerait avec « 'module' object is not
-callable ». Les imports groupés utilisés dans tout le dépôt
-(`from models import Answer, Module, ...`) dépendent donc de ce ré-export
-explicite : toute nouvelle classe ajoutée dans `models/` doit être déclarée
-ici, sans quoi elle reste invisible depuis l'extérieur du paquet.
+Without this file, `models/` would be an implicit namespace package: a
+statement like `from models import User` would then resolve to the
+*module* `models/User.py` rather than to the `User` class it contains,
+and every `User(mail=...)` call would fail with "'module' object is not
+callable". The grouped imports used throughout the repository
+(`from models import Answer, Module, ...`) therefore depend on this explicit
+re-export: any new class added in `models/` must be declared
+here, or it stays invisible from outside the package.
 
-Aucun fichier de `models/` n'importe un autre fichier de `models/` : les
-clés étrangères SQLAlchemy sont déclarées par nom de table (chaîne), pas par
-référence de classe, donc il n'y a pas de risque d'import circulaire ici.
+No file in `models/` imports another file of `models/`: SQLAlchemy
+foreign keys are declared by table name (string), not by
+class reference, so there is no risk of a circular import here.
 """
 
 from oceens.models.Answer import Answer

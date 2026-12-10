@@ -1,4 +1,4 @@
-"""Inscription et desinscription des etudiants a un sondage."""
+"""Enrolling and unenrolling students in a survey."""
 
 import os
 import re
@@ -21,7 +21,7 @@ def get_survey_students(
     request: Request,
     session: SessionDep,
 ):
-    """Retourne les étudiants associés à un sondage géré par l'utilisateur."""
+    """Returns the students linked to a survey the user manages."""
     _, error = _get_survey_for_student_management(survey_id, request, session)
     if error:
         return error
@@ -40,17 +40,17 @@ def add_survey_students(
     request: Request,
     session: SessionDep,
 ):
-    """Ajoute un ou plusieurs étudiants à un sondage.
+    """Adds one or more students to a survey.
 
-    Valide chaque mail (format + domaine autorisé), crée les utilisateurs
-    manquants à la volée, puis les inscrit comme respondents sans doublon.
+    Validates each email (format + allowed domain), creates the missing
+    users on the fly, then enrols them as respondents without duplicates.
     """
-    # Vérifier que l'utilisateur peut gérer les étudiants de ce sondage
+    # Check that the user can manage this survey's students
     _, error = _get_survey_for_student_management(survey_id, request, session)
     if error:
         return error
 
-    # Domaines mail autorisés (depuis .env, défaut EPF)
+    # Allowed email domains (from .env, EPF by default)
     allowed_domains = {
         domain.strip().casefold()
         for domain in os.environ.get(
@@ -63,13 +63,13 @@ def add_survey_students(
         r"^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
     )
 
-    # Trier les mails valides / invalides (en dédoublonnant les valides)
+    # Sort valid / invalid emails (deduplicating the valid ones)
     emails = []
     invalid_emails = []
     for raw_email in body.emails:
         email = raw_email.strip().casefold()
         domain = email.rsplit("@", 1)[-1] if "@" in email else ""
-        # Rejeter si format incorrect ou domaine non autorisé
+        # Reject if the format is wrong or the domain is not allowed
         if not email_pattern.fullmatch(email) or domain not in allowed_domains:
             if raw_email.strip():
                 invalid_emails.append(raw_email.strip())
@@ -77,7 +77,7 @@ def add_survey_students(
         if email not in emails:
             emails.append(email)
 
-    # Si au moins un mail est invalide, on rejette tout le lot (422)
+    # If at least one email is invalid, the whole batch is rejected (422)
     if invalid_emails:
         return JSONResponse(
             content={
@@ -93,7 +93,7 @@ def add_survey_students(
         )
 
     try:
-        # Charger les utilisateurs déjà existants pour ces mails
+        # Load the users that already exist for these emails
         existing_users = session.exec(
             select(User).where(func.lower(User.mail).in_(emails))
         ).all()
@@ -101,7 +101,7 @@ def add_survey_students(
             user.mail.casefold(): user for user in existing_users if user.mail
         }
 
-        # Pour chaque mail : réutiliser l'utilisateur, ou le créer s'il manque
+        # For each email: reuse the user, or create it if missing
         selected_users = []
         created_users_count = 0
         for email in emails:
@@ -109,12 +109,12 @@ def add_survey_students(
             if db_user is None:
                 db_user = User(mail=email)
                 session.add(db_user)
-                session.flush()  # flush pour obtenir l'user_id sans commit
+                session.flush()  # flush to get the user_id without committing
                 users_by_mail[email] = db_user
                 created_users_count += 1
             selected_users.append(db_user)
 
-        # Repérer les utilisateurs déjà inscrits à ce sondage (pour ne pas dupliquer)
+        # Find the users already enrolled in this survey (to avoid duplicates)
         user_ids = [user.user_id for user in selected_users]
         existing_respondent_ids = set(
             session.exec(
@@ -125,7 +125,7 @@ def add_survey_students(
             ).all()
         )
 
-        # Inscrire seulement les utilisateurs pas encore respondents
+        # Enrol only the users who are not respondents yet
         added_count = 0
         for db_user in selected_users:
             if db_user.user_id in existing_respondent_ids:
@@ -134,7 +134,7 @@ def add_survey_students(
                 Respondent(
                     survey_id=survey_id,
                     user_id=db_user.user_id,
-                    submission_date=None,  # None = pas encore répondu
+                    submission_date=None,  # None = has not answered yet
                 )
             )
             added_count += 1
@@ -166,7 +166,7 @@ def remove_survey_student(
     request: Request,
     session: SessionDep,
 ):
-    """Retire un étudiant n'ayant pas encore répondu au sondage."""
+    """Removes a student who has not answered the survey yet."""
     _, error = _get_survey_for_student_management(survey_id, request, session)
     if error:
         return error
@@ -213,7 +213,7 @@ def _get_survey_for_student_management(
     request: Request,
     session: Session,
 ):
-    """Retourne le sondage si l'utilisateur peut gérer ses étudiants."""
+    """Returns the survey if the user can manage its students."""
     auth_result = require_roles(request, session, ["admin", "program_manager"])
     if auth_result is None:
         return None, JSONResponse(
@@ -239,10 +239,10 @@ def _get_survey_for_student_management(
 
 
 def _get_survey_students_payload(session: Session, survey_id: int) -> dict:
-    """Construit le payload JSON de la liste des étudiants d'un sondage.
+    """Builds the JSON payload of a survey's student list.
 
-    Renvoie pour chaque étudiant son mail et s'il a répondu (has_answered),
-    plus le compte total.
+    Returns, for each student, their email and whether they answered (has_answered),
+    plus the total count.
     """
     rows = session.exec(
         select(User.mail, Respondent.submission_date)

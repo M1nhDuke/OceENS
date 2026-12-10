@@ -131,7 +131,7 @@
 
     {% if key_required %}
     <script>
-        // La clé est saisie une fois et recopiée dans le formulaire envoyé
+        // The key is typed once and copied into the form that is sent
         document.addEventListener('submit', (event) => {
             const keyInput = event.target.querySelector('input[name="key"]');
             if (keyInput) {

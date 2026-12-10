@@ -1,8 +1,8 @@
-"""Agrégations et contexte pour la page de visualisation des résultats.
+"""Aggregations and context for the results visualisation page.
 
-Ce module calcule les statistiques d'un sondage (satisfaction campus/formation,
-score NPS de recommandation) et assemble le contexte complet consommé par le
-template de visualisation : sections, questions, options, comptages de réponses.
+This module computes a survey's statistics (campus/programme satisfaction,
+NPS recommendation score) and assembles the full context consumed by the
+visualisation template: sections, questions, options, answer counts.
 """
 
 from collections import defaultdict
@@ -31,8 +31,8 @@ from oceens.models import (
 logger = logging.getLogger("uvicorn.error")
 
 
-# Seuils de couleur par statistique : chaque seuil (max) → couleur affichée.
-# Ex: une satisfaction <=20 est rouge, <=50 orange, sinon verte.
+# Colour thresholds per statistic: each threshold (max) → colour shown.
+# E.g. a satisfaction <=20 is red, <=50 orange, otherwise green.
 STAT_COLOR_THRESHOLDS = {
     "campus_satisfaction": {20: "red", 50: "orange", 100: "green"},
     "program_satisfaction": {20: "red", 50: "orange", 100: "green"},
@@ -41,7 +41,7 @@ STAT_COLOR_THRESHOLDS = {
 
 
 def _serialize_color_thresholds(stat_name: str) -> str:
-    """Sérialise en JSON les seuils de couleur d'une stat (pour stockage en base)."""
+    """Serialises a stat's colour thresholds as JSON (for storage in the database)."""
     return json.dumps(STAT_COLOR_THRESHOLDS[stat_name])
 
 
@@ -94,10 +94,10 @@ def _calculate_nps(container: Dict[str, Any]) -> Optional[float]:
 def _calculate_satisfaction_score(
     section: Dict[str, Any], submissions_count: int
 ) -> Optional[float]:
-    """Score de satisfaction d'une section = % de réponses positives.
+    """Satisfaction score of a section = % of positive answers.
 
-    None si aucune soumission ou si la section n'a pas de compteur de
-    satisfaction.
+    None if there is no submission or if the section has no satisfaction
+    counter.
     """
     if submissions_count <= 0 or "satisfaction_count" not in section:
         return None
@@ -107,11 +107,11 @@ def _calculate_satisfaction_score(
 def _calculate_survey_stats(
     sections: Dict[str, Dict[str, Any]], submissions_count: int, session:Session, sections_list:dict, survey_id:int
 ) -> Dict[str, float]:
-    """Calcule et persiste toutes les StatValue d'un sondage.
+    """Computes and persists all of a survey's StatValues.
 
-    Pour chaque définition de Stat, selon son type de section : satisfaction
-    (types C=campus, P=programme) ou NPS (type R=recommandation). Les valeurs
-    obtenues sont enregistrées (merge) dans stat_values.
+    For each Stat definition, according to its section type: satisfaction
+    (types C=campus, P=programme) or NPS (type R=recommendation). The values
+    obtained are saved (merge) into stat_values.
     """
     stats = session.exec(select(Stat)).all()
 
@@ -135,9 +135,9 @@ def _calculate_survey_stats(
 def _sync_survey_stats(
     session: Session, survey_id: int, stats: Dict[str, float]
 ) -> None:
-    """Synchronise les stats persistées d'un sondage avec celles recalculées.
+    """Syncs a survey's persisted stats with the recomputed ones.
 
-    Supprime les stats devenues obsolètes puis met à jour/insère les nouvelles.
+    Deletes the stats that have become obsolete, then updates/inserts the new ones.
     """
     existing_stats = session.exec(
         select(Stat).where(Stat.survey_id == survey_id)
@@ -158,13 +158,13 @@ def _sync_survey_stats(
 
 
 def refresh_survey_stats(session: Session, survey_id: int) -> Dict[str, float]:
-    """Recalcule les statistiques d'un sondage fermé à partir des réponses.
+    """Recomputes a closed survey's statistics from the answers.
 
-    Ne fait rien pour un sondage encore ouvert (status==1) ou inexistant.
-    Agrège les réponses de satisfaction et NPS par type de section, puis
-    délègue le calcul et la persistance à _calculate_survey_stats.
+    Does nothing for a survey still open (status==1) or that does not exist.
+    Aggregates the satisfaction and NPS answers per section type, then
+    delegates the computation and persistence to _calculate_survey_stats.
     """
-    # Un sondage ouvert n'a pas de stats consolidées : on ne calcule rien
+    # An open survey has no consolidated stats: we compute nothing
     survey_status = session.exec(
         select(Survey.status).where(Survey.survey_id == survey_id)
     ).first()
@@ -215,13 +215,13 @@ def refresh_survey_stats(session: Session, survey_id: int) -> Dict[str, float]:
 
 
 def _build_question(dic, data_row, options, options_value, submissions_sets):
-    """Agrège une ligne de réponse dans la structure de visualisation.
+    """Aggregates one answer row into the visualisation structure.
 
-    Appelée pour chaque réponse : met à jour l'histogramme de la question, les
-    compteurs de soumissions (dédoublonnés via submissions_sets), et les
-    compteurs métier (satisfaction, NPS, présence). Modifie `dic` en place.
+    Called for each answer: updates the question's histogram, the
+    submission counters (deduplicated through submissions_sets), and the
+    business counters (satisfaction, NPS, attendance). Modifies `dic` in place.
     """
-    # Normaliser le nom d'enseignant (Title Case) pour fusionner les variantes
+    # Normalise the teacher's name (Title Case) to merge variants
     teacher_key = data_row["teacher"].title() if data_row["teacher"] else data_row["teacher"]
     if data_row["question_id"] not in dic["questions"].keys():
         dic["questions"][data_row["question_id"]] = {
@@ -291,10 +291,10 @@ def _build_question(dic, data_row, options, options_value, submissions_sets):
         ] += 1  # Counting the number of appearance of each value
 
 def _replace_brackets_in_question(question, program, row):
-    """Remplace les marqueurs [CAMPUS]/[FORMATION]/[ENSEIGNANT]/[MODULE] d'une question.
+    """Replaces a question's [CAMPUS]/[FORMATION]/[ENSEIGNANT]/[MODULE] markers.
 
-    Permet des libellés de question génériques personnalisés à l'affichage avec
-    le contexte réel (nom du campus, de la formation, de l'enseignant, du module).
+    Lets generic question labels be personalised at display time with
+    the real context (name of the campus, programme, teacher, module).
     """
     if '[' in question:
         if program["campus"]:
@@ -308,11 +308,11 @@ def _replace_brackets_in_question(question, program, row):
     return question
 
 def get_visualisation_context2(survey_id: int) -> Optional[Dict[str, Any]]:
-    """Assemble tout le contexte de la page de visualisation d'un sondage.
+    """Assembles the whole context of a survey's visualisation page.
 
-    Charge le sondage, sa formation, ses sections/questions/options et toutes
-    les réponses, puis agrège le tout (via _build_question) en une structure
-    prête à afficher. Renvoie None si le sondage n'existe pas.
+    Loads the survey, its programme, its sections/questions/options and all
+    the answers, then aggregates everything (via _build_question) into a structure
+    ready to display. Returns None if the survey does not exist.
     """
     context = {}
     with Session(engine) as session:
@@ -513,10 +513,10 @@ def get_visualisation_context2(survey_id: int) -> Optional[Dict[str, Any]]:
         for row in summary_rows:
             summary,section_name,module_name=row
             if summary.module_id:
-                # Le dictionnaire est indexé avec le nom normalisé (`.title()`,
-                # cf. teacher_key plus haut) alors que Summary.teacher recopie
-                # Answer.teacher brut : sans normalisation ici, la clé ne
-                # correspond pas et la synthèse est perdue.
+                # The dictionary is indexed by the normalised name (`.title()`,
+                # see teacher_key above) whereas Summary.teacher copies
+                # the raw Answer.teacher: without normalising here, the key does not
+                # match and the summary is lost.
                 teacher_key = summary.teacher.title() if summary.teacher else None
                 q = (
                     data.get(section_name, {})
@@ -530,9 +530,9 @@ def get_visualisation_context2(survey_id: int) -> Optional[Dict[str, Any]]:
             else:
                 q = data[section_name]["questions"][summary.question_id]
             if q is None:
-                # Cas connu : un module sans enseignant n'alimente jamais
-                # ["teachers"] (issue #29). On ignore la synthèse plutôt que de
-                # la rattacher à la question de l'itération précédente.
+                # Known case: a module with no teacher never feeds
+                # ["teachers"] (issue #29). We ignore the summary rather than
+                # attaching it to the previous iteration's question.
                 logger.warning(
                     "Synthèse %s ignorée : question %s introuvable "
                     "(section=%s, module=%s, enseignant=%r)",

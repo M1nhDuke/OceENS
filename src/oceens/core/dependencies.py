@@ -1,7 +1,7 @@
-"""Objets applicatifs partages par tous les routeurs.
+"""Application objects shared by every router.
 
-`templates` etait une variable locale de `create_app()`, capturee par
-fermeture par les routes. La sortir ici est ce qui rend le decoupage en
+`templates` used to be a local variable of `create_app()`, captured by
+closure by the routes. Moving it here is what makes splitting into
 modules possible.
 """
 
@@ -10,16 +10,16 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-# Les templates sont livrés dans le paquet : les localiser par rapport à ce
-# fichier, et non par rapport au répertoire courant, est ce qui permet de
-# démarrer l'application depuis n'importe où.
+# Templates ship inside the package: locating them relative to this
+# file, not to the current directory, is what lets the
+# application start from anywhere.
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
-# Moteur de templates Jinja2 partagé par toutes les routes qui rendent du HTML
+# Jinja2 template engine shared by every route that renders HTML
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
-# Ne pas trier les clés JSON (préserver l'ordre voulu dans les templates)
+# Do not sort JSON keys (keep the order the templates expect)
 templates.env.policies["json.dumps_kwargs"] = {"sort_keys": False}
 
-# Logger partagé : on réutilise celui d'uvicorn pour hériter de son format/handlers
+# Shared logger: we reuse uvicorn's to inherit its format/handlers
 logger = logging.getLogger("uvicorn")
 logger.level=logging.DEBUG

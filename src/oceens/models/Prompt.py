@@ -5,16 +5,16 @@ from sqlmodel import Field, SQLModel
 
 
 class Prompt(SQLModel, table=True):
-    """Un prompt LLM utilisé pour générer les synthèses de verbatims.
+    """An LLM prompt used to generate summaries of free-text answers.
 
-    Le `prompt_text` contient le marqueur littéral `{ANSWERS}` qui sera
-    remplacé par les réponses réelles au moment de la génération. Le champ
-    `model` indique quel modèle utiliser côté fournisseur LLM.
+    The `prompt_text` contains the literal marker `{ANSWERS}`, which will be
+    replaced by the real answers at generation time. The
+    `model` field says which model to use on the LLM provider's side.
     """
 
     __tablename__ = "prompts"
 
-    # Clé primaire technique auto-incrémentée
+    # Auto-incremented technical primary key
     prompt_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -25,18 +25,18 @@ class Prompt(SQLModel, table=True):
         ),
     )
 
-    # Description lisible du prompt (à quoi il sert)
+    # Readable description of the prompt (what it is for)
     description: Optional[str] = Field(sa_column=Column("description", String))
 
-    # Nom du modèle LLM à utiliser (ex: "llama2", "gpt-4")
+    # Name of the LLM model to use (e.g. "llama2", "gpt-4")
     model: Optional[str] = Field(sa_column=Column("model", String))
 
-    # Le texte du prompt, contient le marqueur {ANSWERS} à substituer
+    # The prompt text, containing the {ANSWERS} marker to substitute
     prompt_text: Optional[str] = Field(sa_column=Column("prompt_text", Text))
 
-    # Fournisseur LLM à utiliser (FK nullable vers llm_providers).
-    # NULL = repli sur le fournisseur par défaut (Ollama EPF) : les prompts
-    # créés avant la config multi-fournisseur continuent de fonctionner.
+    # LLM provider to use (nullable FK to llm_providers).
+    # NULL = falls back to the default provider (Ollama EPF): prompts
+    # created before the multi-provider config keep working.
     provider_id: Optional[int] = Field(
         default=None,
         sa_column=Column(

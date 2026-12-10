@@ -5,24 +5,24 @@ from sqlmodel import Field, SQLModel
 
 
 class Respondent(SQLModel, table=True):
-    """Inscription d'un utilisateur à un sondage (invité à répondre).
+    """A user's enrolment in a survey (invited to answer).
 
-    Une ligne = un étudiant convié à un sondage. La clé primaire composite
-    (survey_id, user_id) empêche les doublons. `submission_date` sert de
-    marqueur d'état : NULL tant que l'étudiant n'a pas répondu, renseigné une
-    fois le sondage soumis.
+    One row = one student invited to a survey. The composite primary key
+    (survey_id, user_id) prevents duplicates. `submission_date` serves as a
+    state marker: NULL until the student has answered, set once
+    the survey is submitted.
     """
 
     __tablename__ = "respondents"
 
-    # Partie 1 de la clé composite : le sondage concerné
+    # Part 1 of the composite key: the survey concerned
     survey_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
             "survey_id", Integer, ForeignKey("surveys.survey_id"), primary_key=True
         ),
     )
-    # Partie 2 de la clé composite : l'utilisateur convié
+    # Part 2 of the composite key: the invited user
     user_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -30,7 +30,7 @@ class Respondent(SQLModel, table=True):
         ),
     )
 
-    # Date de soumission ; NULL = l'étudiant n'a pas encore répondu
+    # Submission date; NULL = the student has not answered yet
     submission_date: Optional[str] = Field(
         default=None, sa_column=Column("submission_date", String)
     )

@@ -49,7 +49,7 @@
         {% endif %}
 
         <div class="card">
-            {# Création → POST /create ; édition → POST /{id}/update #}
+            {# Creation → POST /create; edit → POST /{id}/update #}
             <form method="POST"
                 action="{% if provider %}/backend/providers/{{ provider.provider_id }}/update{% else %}/backend/providers/create{% endif %}">
 

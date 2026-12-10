@@ -7,7 +7,7 @@
     --epf-purple: #470a68;
     --epf-red: #df231d;
     --color-1: #ef4444;
-    /* Rouge foncé */
+    /* Dark red */
     --color-2: #f87171;
     /* Rouge clair */
     --color-3: #eab308;
@@ -15,7 +15,7 @@
     --color-4: #4ade80;
     /* Vert clair */
     --color-5: #22c55e;
-    /* Vert foncé */
+    /* Dark green */
 }
 
 * {
@@ -378,7 +378,7 @@ body {
 }
 
 /* ─────────────────────────────────────────────
-   Synthèse visualisation
+   Visualisation summary
 ───────────────────────────────────────────── */
 
 .summary-list {

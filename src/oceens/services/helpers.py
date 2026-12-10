@@ -42,7 +42,7 @@ DASHBOARD_NAVIGATION = (
 def get_dashboard_navigation(
     roles: list[str], current_dashboard: str
 ) -> list[dict[str, str]]:
-    """Retourne les autres dashboards accessibles pour les rôles fournis."""
+    """Returns the other dashboards reachable with the given roles."""
     role_names = {role.split(":", 1)[0] for role in roles}
 
     if "admin" in role_names:
@@ -73,7 +73,7 @@ def get_dashboard_navigation(
 
 
 def build_survey_prefill(survey: Survey, modules: list[Module]) -> dict:
-    """Construit les données éditables du formulaire depuis un sondage existant."""
+    """Builds the form's editable data from an existing survey."""
     ues_by_name: Dict[str, dict] = {}
     next_module_id = 1
 
@@ -112,24 +112,24 @@ def build_survey_prefill(survey: Survey, modules: list[Module]) -> dict:
     }
 
 
-# Rôles à privilège : un utilisateur qui en possède un n'est jamais considéré
-# comme un simple étudiant, donc jamais supprimé par le nettoyage des orphelins.
+# Privileged roles: a user who holds one is never considered
+# a plain student, so never deleted by the orphan cleanup.
 PRIVILEGED_ROLES = ("admin", "program_manager", "facilitator", "campus_manager")
 
 
 def _delete_orphan_students(session: Session, user_ids: set[int]) -> None:
-    """Supprime les étudiants devenus orphelins après le retrait d'un sondage.
+    """Deletes the students left orphaned after a survey is removed.
 
-    Un utilisateur de `user_ids` est supprimé s'il remplit TOUTES ces conditions :
-    - il n'est plus respondent d'aucun autre sondage ;
-    - il n'a aucun rôle à privilège (admin, RP, animateur, direction de campus).
+    A user in `user_ids` is deleted if they meet ALL these conditions:
+    - they are no longer a respondent of any other survey;
+    - they have no privileged role (admin, RP, facilitator, campus manager).
 
-    Ce garde-fou évite d'effacer un enseignant/gestionnaire qui aurait aussi
-    répondu à un sondage. La suppression de ses lignes `roles` (ex: "student")
-    précède celle de l'utilisateur pour respecter la clé étrangère.
+    This safeguard avoids erasing a teacher/manager who also
+    answered a survey. Their `roles` rows (e.g. "student") are deleted
+    before the user, to respect the foreign key.
     """
     for user_id in user_ids:
-        # Encore rattaché à un autre sondage ? → on garde
+        # Still attached to another survey? → keep
         still_respondent = session.exec(
             select(Respondent.user_id)
             .where(Respondent.user_id == user_id)
@@ -138,14 +138,14 @@ def _delete_orphan_students(session: Session, user_ids: set[int]) -> None:
         if still_respondent:
             continue
 
-        # Possède-t-il un rôle à privilège ? → on garde
+        # Holds a privileged role? → keep
         roles = session.exec(
             select(Role.role).where(Role.user_id == user_id)
         ).all()
         if any(role.split(":", 1)[0] in PRIVILEGED_ROLES for role in roles):
             continue
 
-        # Étudiant orphelin : supprimer ses rôles éventuels puis l'utilisateur
+        # Orphan student: delete their roles if any, then the user
         session.exec(delete(Role).where(Role.user_id == user_id))
         user = session.get(User, user_id)
         if user:
@@ -153,20 +153,20 @@ def _delete_orphan_students(session: Session, user_ids: set[int]) -> None:
 
 
 def delete_survey_with_relations(session: Session, survey_id: int) -> None:
-    """Supprime les données propres au sondage sans supprimer son modèle partagé.
+    """Deletes the survey's own data without deleting its shared template.
 
-    Nettoie aussi les étudiants devenus orphelins (plus rattachés à aucun autre
-    sondage) — voir `_delete_orphan_students`.
+    Also cleans up the students left orphaned (no longer attached to any other
+    survey) — see `_delete_orphan_students`.
     """
     submission_ids = select(Submission.submission_id).where(
         Submission.survey_id == survey_id
     )
 
-    # Les réponses référencent les soumissions et les modules : elles doivent
-    # donc être supprimées avant ces deux tables.
+    # Answers reference submissions and modules: they must
+    # therefore be deleted before those two tables.
     try:
-        # Mémoriser les étudiants conviés AVANT de les détacher du sondage,
-        # pour pouvoir ensuite repérer ceux devenus orphelins.
+        # Remember the invited students BEFORE detaching them from the survey,
+        # so that the ones left orphaned can be found afterwards.
         respondent_user_ids = set(
             session.exec(
                 select(Respondent.user_id).where(Respondent.survey_id == survey_id)
@@ -180,7 +180,7 @@ def delete_survey_with_relations(session: Session, survey_id: int) -> None:
         session.exec(delete(Submission).where(Submission.survey_id == survey_id))
         session.exec(delete(Survey).where(Survey.survey_id == survey_id))
 
-        # Bonus : nettoyer les étudiants qui ne sont plus rattachés à aucun sondage
+        # Bonus: clean up the students no longer attached to any survey
         _delete_orphan_students(session, respondent_user_ids)
 
         session.commit()
@@ -194,10 +194,10 @@ def delete_survey_with_relations(session: Session, survey_id: int) -> None:
 
 
 def _get_color(color_scale:dict,score:float):
-    """Renvoie la couleur associée à un score selon une échelle de seuils.
+    """Returns the colour for a score according to a threshold scale.
 
-    color_scale mappe un seuil (max) → couleur. On renvoie la couleur du
-    premier seuil que le score ne dépasse pas. None si aucun seuil ne convient.
+    color_scale maps a threshold (max) → colour. We return the colour of the
+    first threshold the score does not exceed. None if no threshold fits.
     """
     color = None
     for threshold in color_scale:
@@ -208,11 +208,11 @@ def _get_color(color_scale:dict,score:float):
 
 
 def get_stats_by_survey(session: Session, surveys: List) -> Dict[int, Dict]:
-    """Renvoie les stats calculées par sondage (uniquement les sondages fermés).
+    """Returns the stats computed per survey (closed surveys only).
 
-    Les sondages ouverts n'ont pas encore de StatValue ; on les ignore. Pour
-    chaque sondage fermé, on joint StatValue à Stat pour enrichir chaque valeur
-    de ses métadonnées d'affichage (couleur, libellé, suffixe...).
+    Open surveys have no StatValue yet; they are ignored. For
+    each closed survey, StatValue is joined to Stat to enrich each value
+    with its display metadata (colour, label, suffix...).
     """
     if not surveys:
         return {}
@@ -226,9 +226,9 @@ def get_stats_by_survey(session: Session, surveys: List) -> Dict[int, Dict]:
 
 
 def get_avg_stats(session: Session, surveys: List) -> Dict[str, Dict]:
-    """Moyenne, pour chaque stat existante, sa valeur sur les sondages fermés
-    parmi ceux fournis (mêmes sondages que get_stats_by_survey : les sondages
-    ouverts n'ont pas encore de StatValue)."""
+    """Average, for each existing stat, of its value over the closed surveys
+    among those given (same surveys as get_stats_by_survey: open
+    surveys have no StatValue yet)."""
     closed_survey_ids = [s["survey_id"] for s in surveys if s["is_closed"]]
     if not closed_survey_ids:
         return {}
@@ -262,8 +262,8 @@ def filter_surveys(
     semester: Optional[str],
     program: Optional[str] = None,
 ) -> List[dict]:
-    """Filtre une liste de sondages déjà scopée par rôle, sur année scolaire,
-    semestre et/ou formation (valeur vide = pas de filtre sur ce champ)."""
+    """Filters a list of surveys already scoped by role, on school year,
+    semester and/or programme (empty value = no filter on that field)."""
     filtered = surveys
     if school_year:
         filtered = [s for s in filtered if s["school_year"] == school_year]
@@ -275,10 +275,10 @@ def filter_surveys(
 
 
 def parse_name(full_name: Optional[str], fallback_id: int) -> Dict[str, Optional[str]]:
-    """Découpe un nom complet en prénom / nom.
+    """Splits a full name into first name / last name.
 
-    Le premier mot est le prénom, le reste le nom. Renvoie un dict avec un id
-    de repli si le nom est vide.
+    The first word is the first name, the rest the last name. Returns a dict with a fallback
+    id if the name is empty.
     """
     if not full_name:
         return {"id": fallback_id, "firstname": None, "name": None}
@@ -289,10 +289,10 @@ def parse_name(full_name: Optional[str], fallback_id: int) -> Dict[str, Optional
 
 
 def teacher_sort_key(name: str) -> str:
-    """Clé de tri d'un nom d'enseignant, insensible à la casse et aux accents.
+    """Sort key for a teacher's name, ignoring case and accents.
 
-    Normalise en retirant les accents (NFD + suppression des diacritiques) et
-    en compactant les espaces, pour trier "Éric" et "eric" au même endroit.
+    Normalises by removing accents (NFD + stripping diacritics) and
+    collapsing spaces, so that "Éric" and "eric" sort to the same place.
     """
     normalized = unicodedata.normalize("NFD", name.casefold())
     without_accents = "".join(

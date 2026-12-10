@@ -4,16 +4,16 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, String, Text
 from sqlmodel import Field, SQLModel
 
 class Submission(SQLModel, table=True):
-    """Un envoi complet de réponses à un sondage (une "copie" rendue).
+    """A complete set of answers sent for a survey (one "paper" handed in).
 
-    Une soumission regroupe toutes les `Answer` d'un même remplissage. Elle est
-    anonyme au sens où elle n'est pas liée à un `User` : seul le lien vers le
-    sondage et l'horodatage sont conservés.
+    A submission groups all the `Answer`s of one filling-in. It is
+    anonymous in that it is not linked to a `User`: only the link to the
+    survey and the timestamp are kept.
     """
 
     __tablename__ = "submissions"
 
-    # Clé primaire technique auto-incrémentée
+    # Auto-incremented technical primary key
     submission_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -24,7 +24,7 @@ class Submission(SQLModel, table=True):
         ),
     )
 
-    # Sondage auquel se rapporte cette soumission (obligatoire)
+    # Survey this submission relates to (required)
     survey_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -35,7 +35,7 @@ class Submission(SQLModel, table=True):
         ),
     )
 
-    # Horodatage de création de la soumission
+    # Creation timestamp of the submission
     created_at: Optional[str] = Field(
         default=None,
         sa_column=Column("created_at", String),

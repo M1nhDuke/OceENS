@@ -1,9 +1,9 @@
-"""Chargement d'un sondage complet en mémoire, pour l'export CSV.
+"""Loading a complete survey into memory, for the CSV export.
 
-Assemble en un seul objet `FullSurvey` (structure de dataclasses) toute la
-hiérarchie d'un sondage : modules, sections, questions, options et réponses.
-Cet objet sait ensuite s'aplatir en lignes de tableau (une par réponse) via
-`to_flat_dataframe_records()`, consommées par `oceens.services.export_csv`.
+Assembles a survey's whole hierarchy into a single `FullSurvey` object
+(a structure of dataclasses): modules, sections, questions, options and answers.
+This object can then flatten itself into table rows (one per answer) via
+`to_flat_dataframe_records()`, consumed by `oceens.services.export_csv`.
 """
 
 from dataclasses import dataclass, field
@@ -25,12 +25,12 @@ def clean_mojibake(text: Any) -> str:
         return text
 
 
-# Les dataclasses ci-dessous forment la structure en arbre du sondage chargé :
+# The dataclasses below form the tree structure of the loaded survey:
 # FullSurvey → SectionData → QuestionData → (OptionData, AnswerData).
 
 @dataclass
 class OptionData:
-    """Une option de réponse (libellé bilingue + indicateur positif)."""
+    """An answer option (bilingual label + positive flag)."""
     option_id: int
     text_fr: str
     text_en: str
@@ -91,10 +91,10 @@ class FullSurvey:
     sections: List[SectionData] = field(default_factory=list)
 
     def to_flat_dataframe_records(self) -> List[Dict[str, Any]]:
-        """Aplatit l'arbre du sondage en une liste de lignes (une par réponse).
+        """Flattens the survey tree into a list of rows (one per answer).
 
-        Parcourt sections → questions → réponses et produit un dict plat par
-        réponse, prêt à devenir une ligne de DataFrame/CSV.
+        Walks sections → questions → answers and produces one flat dict per
+        answer, ready to become a DataFrame/CSV row.
         """
         records: List[Dict[str, Any]] = []
         for section in self.sections:

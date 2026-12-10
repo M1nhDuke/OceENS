@@ -1,9 +1,9 @@
-"""Contrôle d'accès partagé par les écrans d'administration LLM.
+"""Access control shared by the LLM administration screens.
 
-Les trois routeurs du paquet appliquent exactement la même règle : être
-connecté et porter le rôle `admin`. La factoriser ici évite d'en avoir trois
-copies qui divergent — le jour où la règle change, il n'y a qu'un endroit à
-modifier, et pas d'écran oublié.
+The package's three routers apply exactly the same rule: be
+signed in and hold the `admin` role. Factoring it here avoids three
+copies that drift apart — the day the rule changes, there is only one place to
+change, and no forgotten screen.
 """
 
 from sqlmodel import func, select
@@ -13,7 +13,7 @@ from oceens.models import Role, User
 
 
 def current_roles(request, session):
-    """Retourne `(utilisateur, rôles)`, ou `(None, [])` si non authentifié."""
+    """Returns `(user, roles)`, or `(None, [])` if not authenticated."""
     user = get_current_user(request)
     if not user:
         return None, []
@@ -28,6 +28,6 @@ def current_roles(request, session):
 
 
 def is_admin(request, session):
-    """Vrai si la requête émane d'un administrateur authentifié."""
+    """True if the request comes from an authenticated administrator."""
     user, roles = current_roles(request, session)
     return bool(user) and "admin" in roles

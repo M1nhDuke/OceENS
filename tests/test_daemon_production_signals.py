@@ -1,9 +1,9 @@
-"""Le daemon de synthèses signale à PostHog les échecs qu'il rattrape, sous son nom.
+"""The summaries daemon reports the failures it catches to PostHog, under its name.
 
-Deux serveurs locaux tiennent lieu de l'extérieur : un fournisseur compatible
-OpenAI dont la génération répond `500`, et un hôte PostHog qui enregistre ce
-qu'il reçoit. Le daemon y passe par son propre client LLM et par le SDK PostHog,
-comme en production.
+Two local servers stand in for the outside world: an OpenAI-compatible provider
+whose generation answers `500`, and a PostHog host that records what
+it receives. The daemon goes through its own LLM client and the PostHog SDK,
+as in production.
 """
 
 import json
@@ -28,7 +28,7 @@ POSTHOG_SETTINGS = ("POSTHOG_PROJECT_TOKEN", "POSTHOG_HOST", "POSTHOG_ENVIRONMEN
 
 
 class Stub(ThreadingHTTPServer):
-    """Un serveur HTTP local, sur un port libre, servi dans un thread."""
+    """A local HTTP server, on a free port, served in a thread."""
 
     def __init__(self, handler):
         super().__init__(("127.0.0.1", 0), handler)
@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class FailingProvider(Handler):
-    """Connaît le modèle, mais répond `500` à chaque génération."""
+    """Knows the model, but answers `500` to every generation."""
 
     def do_GET(self):
         self.answer(200, {"data": [{"id": MODEL}]})
@@ -68,7 +68,7 @@ class FailingProvider(Handler):
 
 
 class RecordingPostHog(Handler):
-    """Enregistre les événements reçus ; les logs OTLP sont acceptés et ignorés."""
+    """Records the events received; OTLP logs are accepted and ignored."""
 
     def do_POST(self):
         body = self.body()
@@ -93,7 +93,7 @@ def posthog_stub():
 
 @pytest.fixture
 def session(provider_stub):
-    """Une base où un sondage attend la synthèse d'une question."""
+    """A database where a survey is waiting for a question's summary."""
     engine = create_engine("sqlite://")
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
@@ -124,7 +124,7 @@ def session(provider_stub):
 
 @pytest.fixture
 def signals(posthog_stub, monkeypatch):
-    """Les signaux du daemon, branchés sur l'hôte PostHog local."""
+    """The daemon's signals, wired to the local PostHog host."""
     monkeypatch.setenv("POSTHOG_PROJECT_TOKEN", "phc_test")
     monkeypatch.setenv("POSTHOG_HOST", posthog_stub.url)
     monkeypatch.setenv("POSTHOG_ENVIRONMENT", "staging")
@@ -136,7 +136,7 @@ def signals(posthog_stub, monkeypatch):
 
 
 def work_on_the_summary(session, signals):
-    """Le travail d'une ligne, sous le contexte que `main()` ouvre au daemon."""
+    """One row's job, under the context `main()` opens for the daemon."""
     summary_row = session.get(Summary, 1)
     with signals.process_context(daemon.DAEMON_NAME):
         daemon.work_on_summary(
@@ -201,7 +201,7 @@ def test_an_exception_that_kills_the_daemon_is_sent_once_as_the_daemon(
     with pytest.raises(RuntimeError) as raised:
         with signals.process_context(daemon.DAEMON_NAME):
             raise RuntimeError("the daemon dies")
-    # Ce que fait l'interpréteur de l'exception qui sort de `main()`.
+    # What the interpreter does with the exception that leaves `main()`.
     sys.excepthook(raised.type, raised.value, raised.tb)
 
     [exception] = exceptions_received(posthog_stub, signals)

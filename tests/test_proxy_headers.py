@@ -1,10 +1,10 @@
-"""Derrière un proxy qui termine TLS, les pages lient leurs fichiers en HTTPS.
+"""Behind a proxy that terminates TLS, pages link their files over HTTPS.
 
-Les templates lient leurs CSS par `url_for('static', …)`, une URL absolue
-construite avec le schéma que voit l'application. Derrière le proxy, ce schéma
-est `http`, sauf si uvicorn lit `X-Forwarded-Proto`, ce qu'il ne fait que pour
-les adresses de `FORWARDED_ALLOW_IPS`. Les requêtes de test viennent de
-l'adresse `testclient` : comme un proxy dans un conteneur, il n'est jamais
+The templates link their CSS with `url_for('static', …)`, an absolute URL
+built with the scheme the application sees. Behind the proxy, that scheme
+is `http`, unless uvicorn reads `X-Forwarded-Proto`, which it only does for
+the addresses in `FORWARDED_ALLOW_IPS`. Test requests come from
+the address `testclient`: like a proxy in a container, it is never
 `127.0.0.1`.
 """
 
@@ -22,7 +22,7 @@ BEHIND_TLS = {"X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.7"}
 
 
 def served_by_run(monkeypatch, forwarded_allow_ips):
-    """L'application telle que `run()` la sert, avec ce réglage."""
+    """The application as `run()` serves it, with this setting."""
     if forwarded_allow_ips is None:
         monkeypatch.delenv("FORWARDED_ALLOW_IPS", raising=False)
     else:
@@ -33,7 +33,7 @@ def served_by_run(monkeypatch, forwarded_allow_ips):
 
 
 def get(app, path, headers):
-    """Une requête HTTP sur `app`, envoyée telle qu'uvicorn la lui passe."""
+    """An HTTP request to `app`, sent the way uvicorn passes it on."""
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -72,7 +72,7 @@ def stylesheets(app, headers=None):
 
 
 def image_forwarded_allow_ips():
-    """La valeur de `FORWARDED_ALLOW_IPS` que l'image fixe."""
+    """The value of `FORWARDED_ALLOW_IPS` the image sets."""
     match = re.search(r'FORWARDED_ALLOW_IPS="([^"]*)"', DOCKERFILE.read_text())
     assert match, "le Dockerfile ne fixe pas FORWARDED_ALLOW_IPS"
     return match.group(1)

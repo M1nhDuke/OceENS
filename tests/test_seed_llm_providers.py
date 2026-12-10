@@ -1,4 +1,4 @@
-"""Fournisseur LLM par défaut, créé par `seed_llm_providers` sur une base vide."""
+"""Default LLM provider, created by `seed_llm_providers` on an empty database."""
 
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select

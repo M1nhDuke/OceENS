@@ -44,7 +44,7 @@
     <button type="button" class="btn-add-user" onclick="toggleAddUserForm()">+ Ajouter un utilisateur</button>
 </div>
 
-<!-- Formulaire d'ajout rapide d'un utilisateur (rôle étudiant par défaut) -->
+<!-- Quick form to add a user (student role by default) -->
 <form id="add-user-form" class="add-user-form" style="display:none;" onsubmit="return submitAddUser(event)">
     <input type="email" id="add-user-email" name="email" required
         placeholder="prenom.nom@epf.fr">
@@ -141,7 +141,7 @@
 
 <script>
 
-    // Affiche/masque le formulaire d'ajout d'utilisateur
+    // Shows/hides the add-user form
     function toggleAddUserForm() {
         const form = document.getElementById('add-user-form');
         form.style.display = form.style.display === 'none' ? 'flex' : 'none';
@@ -150,7 +150,7 @@
         }
     }
 
-    // Envoie le mail au backend, crée l'utilisateur (rôle étudiant) puis recharge
+    // Sends the email to the backend, creates the user (student role), then reloads
     async function submitAddUser(event) {
         event.preventDefault();
         const errorSpan = document.getElementById('add-user-error');

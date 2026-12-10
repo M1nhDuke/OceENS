@@ -18,31 +18,31 @@ router = APIRouter(tags=["API"], prefix="/api")
 _EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 
-# Corps de requête PUT : la nouvelle liste de rôles à appliquer
+# PUT request body: the new list of roles to apply
 class RoleUpdate(BaseModel):
     roles: List[str]
 
 
-# Corps de requête POST : le mail de l'utilisateur à créer
+# POST request body: the email of the user to create
 class UserCreate(BaseModel):
     email: str
 
 
 @router.post("/users")
 def create_user(request: Request, body: UserCreate, session: SessionDep):
-    """Crée un utilisateur à partir d'un mail, avec le rôle 'student' par défaut.
+    """Creates a user from an email, with the 'student' role by default.
 
-    Réservé aux admins. Valide le format du mail et son domaine (mêmes règles
-    que l'inscription des étudiants), refuse les doublons.
+    Admins only. Validates the email's format and domain (same rules
+    as student enrolment), refuses duplicates.
     """
-    # ── Sécurité : admin uniquement ──
+    # ── Security: admin only ──
     auth_result = require_roles(request, session, ["admin"])
     if auth_result is None:
         return JSONResponse(
             content={"error": "Accès refusé. Rôle Admin requis."}, status_code=403
         )
 
-    # Normaliser et valider le mail
+    # Normalise and validate the email
     email = body.email.strip().casefold()
     allowed_domains = {
         domain.strip().casefold()
@@ -56,7 +56,7 @@ def create_user(request: Request, body: UserCreate, session: SessionDep):
             status_code=422,
         )
 
-    # Refuser si l'utilisateur existe déjà
+    # Refuse if the user already exists
     existing = session.exec(
         select(User).where(func.lower(User.mail) == email)
     ).first()
@@ -65,11 +65,11 @@ def create_user(request: Request, body: UserCreate, session: SessionDep):
             content={"error": "Cet utilisateur existe déjà."}, status_code=409
         )
 
-    # Créer l'utilisateur puis lui attribuer le rôle 'student'
+    # Create the user, then give them the 'student' role
     try:
         user = User(mail=email)
         session.add(user)
-        session.flush()  # pour obtenir l'user_id généré
+        session.flush()  # to get the generated user_id
         session.add(Role(user_id=user.user_id, role="student"))
         session.commit()
     except Exception:
@@ -85,12 +85,12 @@ def create_user(request: Request, body: UserCreate, session: SessionDep):
 def update_user_role(
     request: Request, user_id: int, body: RoleUpdate, session: SessionDep
 ):
-    """Remplace l'ensemble des rôles d'un utilisateur (admin uniquement).
+    """Replaces all of a user's roles (admin only).
 
-    Stratégie: on supprime tous ses rôles existants puis on réinsère la
-    nouvelle liste, après avoir validé chaque rôle et son périmètre de campus.
+    Strategy: we delete all their existing roles, then re-insert the
+    new list, after validating each role and its campus scope.
     """
-    # ── Sécurité : seul un Admin peut modifier les rôles ──
+    # ── Security: only an Admin can change roles ──
     auth_result = require_roles(request, session, ["admin"])
     if auth_result is None:
         return JSONResponse(
@@ -99,30 +99,30 @@ def update_user_role(
         )
     admin,roles = auth_result
 
-    # Liste des campus réellement existants (pour valider les périmètres)
+    # List of the campuses that actually exist (to validate the scopes)
     valid_campuses = set(
         session.exec(select(Program.campus).distinct()).all()
     )
-    # Valider chaque rôle demandé : nom connu ET périmètre de campus valide
+    # Validate each requested role: known name AND valid campus scope
     for role in body.roles:
         if not _is_valid_role([role]) or not _has_valid_campus_scope(
             role, valid_campuses
         ):
             return JSONResponse(
                 content={"detail": f"Rôle invalide : '{role}'"},
-                status_code=422,  # 422 = données non traitables
+                status_code=422,  # 422 = unprocessable data
             )
-    # Vérifier que l'utilisateur cible existe
+    # Check that the target user exists
     user = session.get(User, user_id)
     if not user:
         return JSONResponse(
             content={"detail": f"Utilisateur {user_id} introuvable"},
             status_code=409,
         )
-    # Supprimer tous les rôles précédents de cet utilisateur
+    # Delete all of this user's previous roles
     session.exec(delete(Role).where(Role.user_id == user_id))
     session.commit()
-    # Réinsérer les nouveaux rôles
+    # Re-insert the new roles
     for role in body.roles:
         new_role = Role(user_id=user_id, role=role)
         session.add(new_role)
@@ -132,22 +132,22 @@ def update_user_role(
 
 
 def _is_valid_role(roles: List[str]) -> bool:
-    """Vrai si le nom de rôle fait partie des rôles valides connus."""
+    """True if the role name is one of the known valid roles."""
     return check_role(roles, list(VALID_ROLES))
 
 
 def _has_valid_campus_scope(
     role: str, valid_campuses: set[str]
 ) -> bool:
-    """Valide le périmètre campus d'un rôle campus_manager.
+    """Validates the campus scope of a campus_manager role.
 
-    Les autres rôles passent toujours (True). Pour campus_manager, il faut au
-    moins un campus et que tous soient des campus réellement existants.
+    Other roles always pass (True). For campus_manager, there must be at
+    least one campus, and all of them must be campuses that really exist.
     """
-    # Seul campus_manager a un périmètre de campus à valider
+    # Only campus_manager has a campus scope to validate
     if role.split(":", 1)[0] != "campus_manager":
         return True
 
-    # Les campus du rôle doivent tous exister (sous-ensemble des campus valides)
+    # The role's campuses must all exist (subset of the valid campuses)
     role_campuses = parse_role_scopes(role)
     return bool(role_campuses) and set(role_campuses) <= valid_campuses

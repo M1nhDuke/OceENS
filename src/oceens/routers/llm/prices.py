@@ -1,20 +1,20 @@
-"""Grille tarifaire des modèles LLM (admin uniquement). Montants en euros.
+"""Price list of the LLM models (admin only). Amounts in euros.
 
-Les tarifs vivent en base plutôt qu'en dur dans le code : ils changent au gré
-des fournisseurs, et chaque déploiement peut brancher ses propres modèles.
+Prices live in the database rather than hard-coded: they change with
+the providers, and each deployment can plug in its own models.
 
-Deux composantes par tarif, additionnées au moment du calcul :
+Two components per price, added together at computation time:
 
-- un forfait par génération, saisi en fourchette (le LLM de l'école coûte 2 à
-  5 centimes « tout inclus ») ;
-- un prix au million de tokens, pour les fournisseurs facturant à l'usage.
+- a flat fee per generation, entered as a range (the school's LLM costs 2 to
+  5 cents "all included");
+- a price per million tokens, for providers that bill by usage.
 
-Les fournisseurs publiant en dollars, le formulaire accepte les deux devises et
-convertit une fois pour toutes à l'enregistrement : tout ce qui est stocké est
-en euros.
+Since providers publish in dollars, the form accepts both currencies and
+converts once and for all when saving: everything stored is
+in euros.
 
-Aucun tarif n'est deviné : un modèle sans ligne ici est signalé comme non
-chiffrable par `oceens.services.llm_costs`, jamais estimé.
+No price is guessed: a model with no row here is reported as not
+priceable by `oceens.services.llm_costs`, never estimated.
 """
 
 from datetime import date
@@ -34,7 +34,7 @@ backend_router = APIRouter(tags=["Backend"], prefix="/backend")
 
 
 def _providers_by_id(session):
-    """Fournisseurs indexés par identifiant, pour afficher leur nom."""
+    """Providers indexed by identifier, to display their name."""
     return {
         provider.provider_id: provider
         for provider in session.exec(select(LLMProvider)).all()
@@ -43,7 +43,7 @@ def _providers_by_id(session):
 
 @backend_router.get("/llm/prices", response_class=HTMLResponse)
 def backend_prices(request: Request, session: SessionDep):
-    """Liste la grille tarifaire, tous fournisseurs confondus."""
+    """Lists the price list, all providers together."""
     if not is_admin(request, session):
         return RedirectResponse(url="/")
 
@@ -53,8 +53,8 @@ def backend_prices(request: Request, session: SessionDep):
     rows = [
         {
             "price": price,
-            # Un tarif sans fournisseur s'applique à tous : le libellé doit le
-            # dire, sinon la ligne paraît incomplète.
+            # A price with no provider applies to all: the label must
+            # say so, or the row looks incomplete.
             "provider_name": (
                 providers[price.provider_id].name
                 if price.provider_id in providers
@@ -80,11 +80,11 @@ def backend_prices(request: Request, session: SessionDep):
 
 
 def _parse_amount(value):
-    """Convertit une saisie monétaire, en tolérant la virgule décimale.
+    """Converts a money input, tolerating a decimal comma.
 
-    Le formulaire est utilisé par des francophones : « 0,035 » doit être
-    accepté au même titre que « 0.035 », sinon la saisie échoue de façon
-    incompréhensible. Retourne `None` si la valeur n'est pas un nombre positif.
+    The form is used by French speakers: "0,035" must be
+    accepted just like "0.035", otherwise the input fails in a
+    way nobody understands. Returns `None` if the value is not a positive number.
     """
     if value is None:
         return None
@@ -100,11 +100,11 @@ def _parse_amount(value):
 
 @backend_router.post("/llm/settings/rate")
 def save_rate(request: Request, session: SessionDep, usd_to_eur: str = Form(...)):
-    """Enregistre le taux de conversion dollar → euro.
+    """Stores the dollar → euro conversion rate.
 
-    Le taux ne s'applique qu'aux saisies futures : les tarifs déjà convertis
-    restent inchangés, pour qu'un coût déjà constaté ne bouge pas
-    rétroactivement.
+    The rate only applies to future entries: prices already converted
+    stay unchanged, so that a cost already recorded does not move
+    retroactively.
     """
     if not is_admin(request, session):
         return RedirectResponse(url="/", status_code=403)
@@ -134,15 +134,15 @@ def save_price(
     input_price_per_mtok: str = Form("0"),
     output_price_per_mtok: str = Form("0"),
     currency: str = Form("EUR"),  # devise de saisie : EUR ou USD
-    provider_id: str = Form(""),  # vide = tarif générique
+    provider_id: str = Form(""),  # empty = generic price
     note: str = Form(""),
-    price_id: str = Form(""),  # vide = création
+    price_id: str = Form(""),  # empty = creation
 ):
-    """Crée ou met à jour un tarif, en convertissant en euros si besoin.
+    """Creates or updates a price, converting to euros if needed.
 
-    Un seul point d'entrée pour les deux opérations : le formulaire de création
-    et celui d'édition ne diffèrent que par la présence de `price_id`, et les
-    règles de validation sont identiques.
+    A single entry point for both operations: the creation form
+    and the edit form differ only by the presence of `price_id`, and the
+    validation rules are identical.
     """
     if not is_admin(request, session):
         return RedirectResponse(url="/", status_code=403)
@@ -164,9 +164,9 @@ def save_price(
             url="/backend/llm/prices?error=montant_invalide", status_code=303
         )
 
-    # Une borne haute inférieure à la borne basse produirait une fourchette
-    # inversée, donc des totaux incohérents. Un forfait exact se saisit avec
-    # une seule valeur : on aligne alors le max sur le min.
+    # A high bound lower than the low bound would give an inverted
+    # range, hence inconsistent totals. An exact flat fee is entered with
+    # a single value: the max is then aligned on the min.
     if not amounts["flat_max"]:
         amounts["flat_max"] = amounts["flat_min"]
     if amounts["flat_max"] < amounts["flat_min"]:
@@ -174,7 +174,7 @@ def save_price(
             url="/backend/llm/prices?error=fourchette_inversee", status_code=303
         )
 
-    # Conversion unique à la saisie : tout ce qui est stocké est en euros.
+    # Single conversion at entry: everything stored is in euros.
     conversion_note = ""
     if currency.upper() == "USD":
         rate = get_usd_to_eur(session)
@@ -194,8 +194,8 @@ def save_price(
                 url="/backend/llm/prices?error=introuvable", status_code=303
             )
     else:
-        # Refuser un doublon : deux tarifs pour le même couple rendraient le
-        # coût dépendant de l'ordre de lecture, donc non reproductible.
+        # Refuse a duplicate: two prices for the same pair would make the
+        # cost depend on the reading order, hence not reproducible.
         existing = session.exec(
             select(LLMModelPrice).where(
                 LLMModelPrice.model == model,
@@ -216,8 +216,8 @@ def save_price(
     row.output_price_per_mtok = amounts["price_out"]
 
     note = note.strip()
-    # La trace de conversion est conservée : sans elle, impossible de savoir
-    # plus tard si un montant en base a été converti, et à quel taux.
+    # The conversion trace is kept: without it, there is no way to know
+    # later whether an amount in the database was converted, and at what rate.
     row.note = " — ".join(part for part in (note, conversion_note) if part) or None
 
     session.add(row)
@@ -228,11 +228,11 @@ def save_price(
 
 @backend_router.post("/llm/prices/{price_id}/delete")
 def delete_price(request: Request, price_id: int, session: SessionDep):
-    """Supprime un tarif.
+    """Deletes a price.
 
-    Sans verrou : contrairement à un fournisseur, un tarif n'est référencé par
-    aucune ligne. Le supprimer rend simplement les synthèses concernées non
-    chiffrables, ce qui est réversible en le recréant.
+    No lock: unlike a provider, a price is referenced by
+    no row. Deleting it simply makes the summaries concerned not
+    priceable, which is reversible by recreating it.
     """
     if not is_admin(request, session):
         return RedirectResponse(url="/", status_code=403)

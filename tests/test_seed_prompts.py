@@ -1,4 +1,4 @@
-"""Prompt de synthèse créé par `seed_prompts` sur une base vide."""
+"""Summary prompt created by `seed_prompts` on an empty database."""
 
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -29,7 +29,7 @@ def no_provider_settings(monkeypatch):
 
 
 def model_asked_for(session):
-    """Le modèle qu'une synthèse demande, résolu comme le fait le démon."""
+    """The model a summary asks for, resolved the way the daemon does."""
     seed_llm_providers(session)
     seed_prompts(session)
     provider = session.exec(

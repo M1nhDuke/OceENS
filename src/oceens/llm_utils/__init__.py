@@ -1,7 +1,7 @@
-"""Outils LLM hors application (voir le README de ce dossier).
+"""LLM tools outside the application (see this folder's README).
 
-Ce dossier s'appelait `llm-utils/` à la racine du dépôt : le tiret en faisait
-un nom impossible à importer. Il est vide de code pour l'instant — le suivi des
-coûts vit dans `oceens.services.llm_costs` — mais il porte désormais un nom
-importable, prêt pour les utilitaires que son README annonce.
+This folder used to be called `llm-utils/` at the repository root: the hyphen made it
+a name impossible to import. It holds no code for now — cost
+tracking lives in `oceens.services.llm_costs` — but it now has an
+importable name, ready for the utilities its README announces.
 """

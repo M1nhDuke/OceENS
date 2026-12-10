@@ -1,4 +1,4 @@
-"""`config_problems` : ce qui empêchera un fournisseur de servir, sans l'appeler."""
+"""`config_problems`: what will stop a provider from serving, without calling it."""
 
 from types import SimpleNamespace
 

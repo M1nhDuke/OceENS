@@ -1,15 +1,15 @@
-"""Écrans de coût des synthèses LLM.
+"""LLM summary cost screens.
 
-Deux entrées :
+Two entries:
 
-- `/backend/llm/costs` : le coût global, tous sondages confondus, avec le
-  détail par sondage et par modèle (admin) ;
-- `/api/surveys/{id}/cost` : le coût d'un seul sondage, en JSON, appelé depuis
-  le bouton présent sur chaque ligne de sondage.
+- `/backend/llm/costs`: the overall cost, all surveys together, with the
+  breakdown per survey and per model (admin);
+- `/api/surveys/{id}/cost`: the cost of a single survey, as JSON, called from
+  the button on each survey row.
 
-Les montants proviennent de `oceens.services.llm_costs`, qui ne chiffre que ce
-qu'il peut prouver : une synthèse sans compteur de tokens ou sans tarif connu
-est comptée comme non chiffrable, jamais estimée.
+The amounts come from `oceens.services.llm_costs`, which only prices what
+it can prove: a summary with no token counter or no known price
+is counted as not priceable, never estimated.
 """
 
 from fastapi import APIRouter, Request
@@ -24,23 +24,23 @@ from oceens.services.llm_costs import format_cost, global_cost, survey_cost
 backend_router = APIRouter(tags=["Backend"], prefix="/backend")
 api_router = APIRouter(tags=["API"], prefix="/api")
 
-# Rôles autorisés à consulter le coût d'un sondage : ceux qui peuvent déjà
-# lancer une génération. Le coût est une conséquence directe de cette action,
-# il n'y a pas de raison de le cacher à qui la déclenche.
+# Roles allowed to view a survey's cost: those who can already
+# start a generation. The cost is a direct consequence of that action,
+# there is no reason to hide it from whoever triggers it.
 COST_ROLES = {"admin", "rp", "direction"}
 
 
 @backend_router.get("/llm/costs", response_class=HTMLResponse)
 def backend_costs(request: Request, session: SessionDep):
-    """Coût global de toutes les synthèses, avec le détail par sondage."""
+    """Overall cost of every summary, with the breakdown per survey."""
     if not is_admin(request, session):
         return RedirectResponse(url="/")
 
     total, per_survey, labels = global_cost(session)
 
-    # Les sondages les plus coûteux en premier : c'est l'information qu'on
-    # vient chercher sur cette page. Le tri se fait sur la borne haute, celle
-    # qui décide du budget à prévoir.
+    # The most expensive surveys first: that is the information people
+    # come to this page for. Sorting is on the high bound, the one
+    # that decides the budget to plan for.
     surveys = sorted(
         (
             {
@@ -79,11 +79,11 @@ def backend_costs(request: Request, session: SessionDep):
 
 @api_router.get("/surveys/{survey_id}/cost")
 def api_survey_cost(request: Request, survey_id: int, session: SessionDep):
-    """Coût des synthèses d'un sondage, en JSON.
+    """Cost of a survey's summaries, as JSON.
 
-    Appelé en fetch depuis le bouton de la ligne de sondage. Renvoie aussi le
-    nombre de synthèses non chiffrables, pour que l'interface puisse dire que
-    le total est partiel plutôt que de le présenter comme complet.
+    Called by fetch from the survey row's button. Also returns the
+    number of summaries that cannot be priced, so the interface can say that
+    the total is partial rather than presenting it as complete.
     """
     user, roles = current_roles(request, session)
     if not user:

@@ -4,19 +4,19 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, String, Text
 from sqlmodel import Field, SQLModel
 
 class Role(SQLModel, table=True):
-    """Un rôle attribué à un utilisateur, avec son périmètre.
+    """A role assigned to a user, with its scope.
 
-    Un même utilisateur peut cumuler plusieurs rôles (une ligne par rôle).
-    La valeur `role` encode le rôle ET son périmètre, ex:
-    `program_manager:INFO`, `campus_manager:Cachan`, ou simplement `admin`.
+    The same user can hold several roles (one row per role).
+    The `role` value encodes the role AND its scope, e.g.
+    `program_manager:INFO`, `campus_manager:Cachan`, or simply `admin`.
 
-    La clé primaire est composite (user_id, role) : un utilisateur ne peut pas
-    avoir deux fois exactement le même rôle+périmètre.
+    The primary key is composite (user_id, role): a user cannot
+    have exactly the same role+scope twice.
     """
 
     __tablename__ = "roles"
 
-    # Partie 1 de la clé composite : à quel utilisateur appartient ce rôle
+    # Part 1 of the composite key: which user this role belongs to
     user_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -24,6 +24,6 @@ class Role(SQLModel, table=True):
         ),
     )
 
-    # Partie 2 de la clé composite : le rôle + son périmètre (ex: "program_manager:INFO")
-    # Note: la colonne SQL s'appelle "name" alors que l'attribut Python est "role"
+    # Part 2 of the composite key: the role + its scope (e.g. "program_manager:INFO")
+    # Note: the SQL column is called "name" while the Python attribute is "role"
     role: str = Field(sa_column=Column("name", String, primary_key=True))

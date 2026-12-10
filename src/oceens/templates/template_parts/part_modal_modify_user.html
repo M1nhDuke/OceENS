@@ -317,7 +317,7 @@
             <div class="rprm-formations-section" id="rprm-formations-section">
                 <div class="rprm-section-title">Formations associées aux RPRMs</div>
 
-                <!-- Tags des formations sélectionnées -->
+                <!-- Tags of the selected programmes -->
                 <div class="formations-tags" id="formations-tags"></div>
 
                 <!-- Dropdown + bouton ajouter -->
@@ -336,7 +336,7 @@
             <div class="rprm-formations-section" id="rprm-formations-facilitator-section">
                 <div class="rprm-section-title">Formations associées aux Animateurs</div>
 
-                <!-- Tags des formations sélectionnées -->
+                <!-- Tags of the selected programmes -->
                 <div class="formations-tags" id="formations-facilitator-tags"></div>
 
                 <!-- Dropdown + bouton ajouter -->
@@ -390,9 +390,9 @@
 
 
 
-    var selectedPrograms = []; // filières choisies pour le RP-RM en cours d'édition
-    var selectedFacilitatorPrograms = []; // filières choisies pour l'animateur en cours d'édition
-    var selectedCampuses = []; // campus choisis pour la direction en cours d'édition
+    var selectedPrograms = []; // programmes chosen for the RP-RM being edited
+    var selectedFacilitatorPrograms = []; // programmes chosen for the facilitator being edited
+    var selectedCampuses = []; // campuses chosen for the campus manager being edited
 
 
     // ── Ouvrir la modale ────────────────────────────
@@ -454,7 +454,7 @@
     updateRoleSections();
     checkStudent();
 
-    // Réactiver le bouton save
+    // Re-enable the save button
     var btnSave = document.getElementById('btn-save');
     btnSave.disabled = false;
     btnSave.textContent = 'Enregistrer';
@@ -463,7 +463,7 @@
     document.getElementById('modal-usr-overlay').classList.add('open');
     }
 
-    // ── Section filières : afficher/masquer ─────────
+    // ── Programmes section: show/hide ───────────────
     function showProgramSection() {
         document.getElementById('rprm-formations-section').classList.add('visible');
     }
@@ -502,7 +502,7 @@
         }
     }
 
-    // ── Rendu des tags filières ──────────────────────
+    // ── Rendering the programme tags ─────────────────
     function renderProgramTags() {
         var container = document.getElementById('formations-tags');
         if (selectedPrograms.length === 0) {
@@ -526,7 +526,7 @@
         });
     }
 
-    // ── Rendu des tags filières ──────────────────────
+    // ── Rendering the programme tags ─────────────────
     function renderFacilitatorProgramTags() {
         var container = document.getElementById('formations-facilitator-tags');
         if (selectedFacilitatorPrograms.length === 0) {
@@ -611,7 +611,7 @@
         return Array.from(roles);
     }
 
-    // CODE A EXECUTER AU CHARGEMENT DE LA PAGE
+    // CODE TO RUN WHEN THE PAGE LOADS
     document.addEventListener('DOMContentLoaded', function () {
 
         // Student is the option if no other are selected
@@ -625,7 +625,7 @@
         document.getElementById("role-option-campus-manager").addEventListener("change", updateRoleSections);
         checkStudent();
 
-        // ── Sélection du rôle dans la modale ────────────
+        // ── Selecting the role in the modal ─────────────
         document.querySelectorAll('.role-option').forEach(function (opt) {
             opt.addEventListener('click', function () {
                 document.querySelectorAll('.role-option').forEach(function (o) { o.classList.remove('selected'); });
@@ -655,7 +655,7 @@
         }
 
 
-        // Construire le rôle final
+        // Build the final role
         var roles = buildRoles()
 
         var btn = document.getElementById('btn-save');
@@ -678,7 +678,7 @@
             .then(function () {
                 closeUsrModal();
                 showToast('Rôle de ' + editingUser["mail"] + ' mis à jour', 'success');
-                window.location.href='?tab=users'; // Recharger la page pour refléter les changements
+                window.location.href='?tab=users'; // Reload the page to reflect the changes
             })
             .catch(function (err) {
                 showToast('Erreur : ' + err.message, 'error');
@@ -688,7 +688,7 @@
             });
     };
 
-    // ── Ajouter une filière depuis le dropdown ───────
+    // ── Add a programme from the dropdown ────────────
     function addNewProgram() {
         var select = document.getElementById('formations-select');
         var val = select.value;
@@ -701,7 +701,7 @@
         select.value = '';
     };
 
-    // ── Ajouter une filière depuis le dropdown ───────
+    // ── Add a programme from the dropdown ────────────
     function addNewFacilitatorProgram() {
         var select = document.getElementById('formations-facilitator-select');
         var val = select.value;

@@ -1,8 +1,8 @@
-"""Export CSV des réponses d'un sondage.
+"""CSV export of a survey's answers.
 
-Aplati un sondage complet en un tableau (une ligne par réponse), applique un
-tri métier stable et renvoie une réponse HTTP téléchargeable. L'encodage
-utf-8-sig garantit l'ouverture correcte des accents dans Excel.
+Flattens a complete survey into a table (one row per answer), applies a
+stable business sort and returns a downloadable HTTP response. The
+utf-8-sig encoding makes sure accents open correctly in Excel.
 """
 
 import re
@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi.responses import Response
 
 
-# Colonnes du CSV exporté, dans l'ordre d'affichage
+# Columns of the exported CSV, in display order
 EXPORT_COLUMNS = [
     "campus",
     "program",
@@ -49,24 +49,24 @@ SORT_COLUMNS = [
 ]
 
 SORT_ASCENDING = [
-    True,  # campus : A à Z
-    True,  # program : A à Z
-    True,  # school_year : A à Z
-    True,  # semester : A à Z
-    True,  # section : A à Z
-    True,  # ue : A à Z
-    True,  # module : A à Z
-    True,  # teacher : A à Z
-    True,  # question_id : du plus petit au plus grand
-    True,  # submission_id : du plus petit au plus grand
+    True,  # campus: A to Z
+    True,  # program: A to Z
+    True,  # school_year: A to Z
+    True,  # semester: A to Z
+    True,  # section: A to Z
+    True,  # ue: A to Z
+    True,  # module: A to Z
+    True,  # teacher: A to Z
+    True,  # question_id: smallest to largest
+    True,  # submission_id: smallest to largest
 ]
 
 
 def _safe_filename(value: str) -> str:
-    """Nettoie une valeur pour l'utiliser dans un nom de fichier.
+    """Cleans a value for use in a file name.
 
-    Remplace tout caractère non alphanumérique par un underscore, pour éviter
-    des noms de fichier invalides ou dangereux.
+    Replaces any non-alphanumeric character with an underscore, to avoid
+    invalid or dangerous file names.
     """
     value = value or "export"
     value = re.sub(r"[^a-zA-Z0-9_-]+", "_", value)
@@ -75,23 +75,23 @@ def _safe_filename(value: str) -> str:
 
 def generate_csv_response(survey_obj) -> Response:
     """
-    Convertit l'objet FullSurvey en CSV via Pandas et retourne une FastAPI Response.
-    Les lignes sont triées selon la règle métier demandée.
+    Converts the FullSurvey object to CSV with Pandas and returns a FastAPI Response.
+    The rows are sorted by the requested business rule.
     """
     records = survey_obj.to_flat_dataframe_records()
     df = pd.DataFrame(records) if records else pd.DataFrame()
 
-    # Garantit que toutes les colonnes attendues existent
+    # Makes sure every expected column exists
     for col in EXPORT_COLUMNS:
         if col not in df.columns:
             df[col] = None
 
-    # Garantit un tri numérique correct pour les IDs
+    # Makes sure IDs sort numerically
     for col in ["question_id", "option_id", "submission_id"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
 
-    # Tri demandé :
+    # Requested sort:
     # campus > program > school_year > semester > section > ue > module
     # > teacher > question_id > submission_id
     existing_sort_columns = []
@@ -110,7 +110,7 @@ def generate_csv_response(survey_obj) -> Response:
             na_position="last",
         )
 
-    # Ordre des colonnes exportées
+    # Order of the exported columns
     df = df[EXPORT_COLUMNS]
 
     csv_text = df.to_csv(index=False, sep=";")

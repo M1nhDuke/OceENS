@@ -1,8 +1,8 @@
-"""OceENS : l'application et ses outils, sous un seul paquet importable.
+"""OceENS: the application and its tools, under one importable package.
 
-Tout le code applicatif vit sous ce paquet — `oceens.core`, `oceens.models`,
-`oceens.routers`, `oceens.services` — et les fichiers qui l'accompagnent
-(templates Jinja, fichiers statiques, CSV de seed) sont livrés avec lui. Un
-import ne dépend donc plus du répertoire courant : l'application démarre depuis
-n'importe où une fois le paquet installé.
+All the application code lives under this package — `oceens.core`, `oceens.models`,
+`oceens.routers`, `oceens.services` — and the files that go with it
+(Jinja templates, static files, seed CSVs) ship with it. An
+import therefore no longer depends on the current directory: the application starts
+from anywhere once the package is installed.
 """

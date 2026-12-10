@@ -1,9 +1,9 @@
-"""Configuration de la base de données SQLite et dépendance de session.
+"""SQLite database configuration and the session dependency.
 
-Ce module centralise :
-- la création du moteur SQLAlchemy pointant sur le fichier SQLite ;
-- `create_db_and_tables()` appelé au démarrage pour créer les tables ;
-- `SessionDep`, la dépendance FastAPI qui injecte une session dans les routes.
+This module centralises:
+- creating the SQLAlchemy engine pointing at the SQLite file;
+- `create_db_and_tables()`, called at startup to create the tables;
+- `SessionDep`, the FastAPI dependency that injects a session into routes.
 """
 
 import logging
@@ -15,19 +15,19 @@ from fastapi import Depends
 from sqlalchemy import text
 from sqlmodel import SQLModel, create_engine, Session, select
 
-# User est défini dans models/ et hérite de SQLModel
+# User is defined in models/ and inherits from SQLModel
 from oceens.models import User
 
 logger = logging.getLogger("uvicorn.error")
 
-# Emplacement du fichier de base : configurable via la variable d'environnement
-# LOCAL_DATABASE_DIR, sinon dossier database/ à la racine du projet (ignoré par Git)
+# Location of the database file: configurable through the environment variable
+# LOCAL_DATABASE_DIR, otherwise the database/ folder at the project root (ignored by Git)
 #
-# Le code vit sous src/oceens/ : la racine du dépôt est trois niveaux au-dessus
-# de ce fichier, et on la reconnaît à son pyproject.toml. Installé ailleurs que
-# depuis une copie de travail (site-packages), ce repère n'existe pas et la
-# base retombe sur le répertoire courant — le seul endroit que l'appelant
-# choisit. Pour fixer l'emplacement dans tous les cas : LOCAL_DATABASE_DIR.
+# The code lives under src/oceens/: the repository root is three levels above
+# this file, and it is recognised by its pyproject.toml. When installed somewhere
+# other than a working copy (site-packages), that marker does not exist and the
+# database falls back to the current directory — the only place the caller
+# chooses. To pin the location in every case: LOCAL_DATABASE_DIR.
 _CHECKOUT_ROOT = Path(__file__).resolve().parents[3]
 PROJECT_ROOT = (
     _CHECKOUT_ROOT if (_CHECKOUT_ROOT / "pyproject.toml").exists() else Path.cwd()
@@ -45,26 +45,26 @@ else:
 DATABASE_PATH.mkdir(parents=True, exist_ok=True)
 DATABASE_URL = f"sqlite:///{(DATABASE_PATH / 'db_oceens.db').resolve().as_posix()}"
 
-# check_same_thread=False : nécessaire pour SQLite avec FastAPI (multi-thread)
+# check_same_thread=False: needed for SQLite with FastAPI (multi-threaded)
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 
-# Colonnes ajoutées après la première mise en production, par table. SQLite
-# accepte `ALTER TABLE ... ADD COLUMN` sans réécrire la table, et une colonne
-# ajoutée vaut NULL sur les lignes existantes — ce que les modèles prévoient
-# déjà (coût inconnu pour les synthèses antérieures, repli sur le fournisseur
-# par défaut pour les prompts).
+# Columns added after the first production release, per table. SQLite
+# accepts `ALTER TABLE ... ADD COLUMN` without rewriting the table, and an added
+# column is NULL on existing rows — which the models already
+# expect (unknown cost for earlier summaries, fallback to the default
+# provider for prompts).
 _ADDED_COLUMNS = {
     "summaries": (
         ("model_used", "TEXT"),
         ("input_tokens", "INTEGER"),
         ("output_tokens", "INTEGER"),
     ),
-    # Ajoutée avec la configuration multi-fournisseur : les bases déployées
-    # avant celle-ci ne l'ont pas, et son absence casse toute lecture de la
-    # table `prompts`.
+    # Added with the multi-provider configuration: databases deployed
+    # before it do not have it, and its absence breaks every read of the
+    # `prompts` table.
     "prompts": (("provider_id", "INTEGER"),),
-    # Forfait par génération, ajouté quand il est apparu que le LLM
-    # auto-hébergé de l'école n'est pas gratuit à l'appel.
+    # Flat fee per generation, added when it turned out that the school's
+    # self-hosted LLM is not free per call.
     "llm_model_prices": (
         ("flat_cost_min", "REAL DEFAULT 0"),
         ("flat_cost_max", "REAL DEFAULT 0"),
@@ -73,20 +73,20 @@ _ADDED_COLUMNS = {
 
 
 def migrate_added_columns():
-    """Ajoute les colonnes manquantes aux tables déjà déployées.
+    """Adds the missing columns to tables already deployed.
 
-    `SQLModel.metadata.create_all()` crée les tables absentes mais ne touche
-    jamais à une table existante : une base en production garde donc son schéma
-    d'origine, et toute requête portant sur une nouvelle colonne échoue avec
-    « no such column ». Cette fonction comble l'écart au démarrage.
+    `SQLModel.metadata.create_all()` creates missing tables but never
+    touches an existing table: a production database therefore keeps its original
+    schema, and any query on a new column fails with
+    "no such column". This function closes the gap at startup.
 
-    Idempotente : elle compare le schéma réel (`PRAGMA table_info`) à la liste
-    attendue et n'émet un `ALTER TABLE` que pour ce qui manque réellement.
+    Idempotent: it compares the real schema (`PRAGMA table_info`) with the
+    expected list and issues an `ALTER TABLE` only for what is really missing.
     """
     with engine.connect() as connection:
         for table, columns in _ADDED_COLUMNS.items():
-            # Table pas encore créée (base vierge) : create_all s'en charge
-            # avec le schéma complet, il n'y a rien à migrer.
+            # Table not created yet (fresh database): create_all handles it
+            # with the full schema, there is nothing to migrate.
             exists = connection.execute(
                 text("SELECT 1 FROM sqlite_master WHERE type='table' AND name=:t"),
                 {"t": table},
@@ -102,9 +102,9 @@ def migrate_added_columns():
             for column, sql_type in columns:
                 if column in present:
                     continue
-                # Noms de tables et de colonnes viennent de la constante
-                # ci-dessus, jamais d'une entrée utilisateur : pas de risque
-                # d'injection, et ALTER TABLE n'accepte pas de paramètre lié.
+                # Table and column names come from the constant
+                # above, never from user input: no risk of
+                # injection, and ALTER TABLE does not accept a bound parameter.
                 connection.execute(
                     text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
                 )
@@ -113,44 +113,44 @@ def migrate_added_columns():
 
 
 def create_db_and_tables():
-    """Crée les tables manquantes, puis migre les tables déjà existantes."""
+    """Creates the missing tables, then migrates the existing ones."""
     SQLModel.metadata.create_all(engine)
     migrate_added_columns()
 
 def get_session() -> Session:
-    """Dépendance FastAPI : fournit une session BDD, refermée automatiquement.
+    """FastAPI dependency: provides a database session, closed automatically.
 
-    Le `yield` (générateur) permet à FastAPI de garder la session ouverte le
-    temps de la requête puis de la fermer proprement à la fin (bloc `with`).
+    The `yield` (generator) lets FastAPI keep the session open for the
+    duration of the request, then close it cleanly at the end (`with` block).
     """
     with Session(engine) as session:
         yield session
 
-# Alias de type pour injecter une session dans une route : `session: SessionDep`
+# Type alias to inject a session into a route: `session: SessionDep`
 SessionDep = Annotated[Session, Depends(get_session)]
 
 def get_or_create_user(email: str) -> str:
-    """Retourne l'utilisateur correspondant au mail, en le créant s'il manque.
+    """Returns the user matching the email, creating it if missing.
 
-    Appelé au login : on ne connaît que le mail Microsoft, on récupère la ligne
-    `users` existante ou on en crée une nouvelle à la volée.
+    Called at sign-in: we only know the Microsoft email, so we fetch the existing
+    `users` row or create a new one on the fly.
 
     Args:
-        email: adresse mail de l'utilisateur (issue de Microsoft Entra ID)
+        email: the user's email address (from Microsoft Entra ID)
     """
-    # Normaliser le mail (sans espaces, en minuscules) pour éviter les doublons
+    # Normalise the email (no spaces, lowercase) to avoid duplicates
     email = email.strip().lower()
 
-    # 1. Chercher l'utilisateur par son mail
+    # 1. Look the user up by email
     statement = select(User).where(User.mail == email)
     with Session(engine) as session:
         user = session.exec(statement).first()
 
         if not user:
-            # 2. Introuvable → on le crée
+            # 2. Not found → we create it
             user = User(mail=email)
             session.add(user)
             session.commit()
-            session.refresh(user)  # recharger pour récupérer l'user_id généré
+            session.refresh(user)  # reload to get the generated user_id
 
         return user

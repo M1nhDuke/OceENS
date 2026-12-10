@@ -1,15 +1,15 @@
-"""Lecture et écriture des réglages applicatifs (table `settings`).
+"""Reading and writing application settings (`settings` table).
 
-Aujourd'hui un seul réglage : le taux de change dollar → euro. Les
-fournisseurs LLM publient en dollars, l'application compte en euros, et le taux
-ne peut être ni codé en dur (il bouge) ni récupéré automatiquement (on ne veut
-pas d'appel réseau sortant au démarrage, et un taux du jour rendrait les
-montants non reproductibles d'une consultation à l'autre).
+Today there is a single setting: the dollar → euro exchange rate. LLM
+providers publish in dollars, the application counts in euros, and the rate
+can neither be hard-coded (it moves) nor fetched automatically (we do not want
+an outgoing network call at startup, and a daily rate would make
+amounts non-reproducible from one view to the next).
 
-Le taux ne sert qu'à la **saisie** : un tarif entré en dollars est converti une
-fois puis stocké en euros. Modifier le taux plus tard ne réécrit donc pas les
-tarifs existants — ce qui est voulu : un tarif déjà appliqué à des synthèses
-passées ne doit pas changer rétroactivement.
+The rate is only used at **entry**: a price entered in dollars is converted once
+and then stored in euros. Changing the rate later therefore does not rewrite
+existing prices — which is intended: a price already applied to past
+summaries must not change retroactively.
 """
 
 import logging
@@ -20,20 +20,20 @@ logger = logging.getLogger("uvicorn.error")
 
 USD_TO_EUR_KEY = "usd_to_eur_rate"
 
-# Valeur de départ, à vérifier et ajuster dans l'administration. Ce n'est pas
-# un taux « officiel » : c'est un point de départ explicite, préférable à un
-# taux codé en dur invisible ou à une conversion silencieusement omise.
+# Starting value, to be checked and adjusted in the admin. It is not
+# an "official" rate: it is an explicit starting point, better than an
+# invisible hard-coded rate or a conversion silently left out.
 DEFAULT_USD_TO_EUR = 0.92
 
 
 def get_setting(session, key, default=None):
-    """Retourne la valeur texte d'un réglage, ou `default` s'il est absent."""
+    """Returns a setting's text value, or `default` if it is absent."""
     row = session.get(Setting, key)
     return row.value if row and row.value is not None else default
 
 
 def set_setting(session, key, value, description=None):
-    """Crée ou met à jour un réglage."""
+    """Creates or updates a setting."""
     row = session.get(Setting, key)
     if row is None:
         row = Setting(key=key, description=description)
@@ -46,11 +46,11 @@ def set_setting(session, key, value, description=None):
 
 
 def get_usd_to_eur(session):
-    """Taux de conversion dollar → euro, avec repli sur la valeur par défaut.
+    """Dollar → euro conversion rate, falling back to the default value.
 
-    Un réglage illisible (saisie corrompue, valeur vide) ne doit pas empêcher
-    l'affichage des coûts : on journalise et on retombe sur la valeur par
-    défaut plutôt que de propager une exception jusqu'à la page.
+    An unreadable setting (corrupted entry, empty value) must not prevent
+    costs from being displayed: we log it and fall back to the default
+    value rather than propagating an exception up to the page.
     """
     raw = get_setting(session, USD_TO_EUR_KEY)
     if raw is None:

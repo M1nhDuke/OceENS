@@ -1,12 +1,12 @@
-"""Accès bas niveau et sécurité : base de données, authentification, rôles.
+"""Low-level access and security: database, authentication, roles.
 
-Ce fichier est la surface publique du paquet : ce qu'un appelant extérieur
-peut lire en un seul passage pour savoir ce que `core` offre au-delà de ses
-modules d'entrée (`core.database`, `core.security`, `core.settings_store`...).
+This file is the package's public surface: what an outside caller
+can read in one pass to know what `core` offers beyond its
+entry modules (`core.database`, `core.security`, `core.settings_store`...).
 
-`check_survey_access_and_status` y est re-exporté parce que `routers` en a
-besoin : une fois qu'un nom est atteint depuis l'extérieur du paquet, il est
-de l'interface, et un nom d'interface ne porte pas de souligné de tête.
+`check_survey_access_and_status` is re-exported here because `routers` needs
+it: once a name is reached from outside the package, it is part of the
+interface, and an interface name carries no leading underscore.
 """
 
 from oceens.core.security import check_survey_access_and_status

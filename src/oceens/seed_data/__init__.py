@@ -1,9 +1,9 @@
-"""Jeu de données lu au démarrage par `oceens.core.seed`.
+"""Dataset read at startup by `oceens.core.seed`.
 
-Ce dossier s'appelait `import/` à la racine du dépôt : un nom que Python ne
-peut pas importer, `import` étant un mot-clé du langage. Les CSV vivent
-désormais à côté du code qui les lit, et `DATA_DIR` les localise par rapport à
-ce fichier plutôt que par rapport au répertoire courant.
+This folder used to be called `import/` at the repository root: a name Python
+cannot import, `import` being a keyword of the language. The CSVs now
+live next to the code that reads them, and `DATA_DIR` locates them relative to
+this file rather than to the current directory.
 """
 
 from pathlib import Path

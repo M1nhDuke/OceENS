@@ -69,13 +69,13 @@
 </header>
 
 <!--<script>
-  // Le bouton "Retour" ci-dessus (et le bouton retour du navigateur) font
-  // history.back() : la page d'arrivée est alors souvent restaurée depuis
-  // le cache du navigateur (bfcache) sans être redemandée au serveur, donc
-  // avec des données potentiellement obsolètes (ex : stats calculées entre
-  // temps sur la page visualisation). On force un vrai rechargement dans ce
-  // cas précis. Placé ici (header partagé par toutes les pages) pour ne pas
-  // dupliquer ce comportement page par page.
+  // The "Back" button above (and the browser's back button) do
+  // history.back(): the landing page is then often restored from
+  // the browser's cache (bfcache) without being requested from the server again, so
+  // with potentially stale data (e.g. stats computed in the
+  // meantime on the visualisation page). We force a real reload in this
+  // specific case. Placed here (header shared by every page) so as not to
+  // duplicate this behaviour page by page.
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
       window.location.reload();

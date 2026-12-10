@@ -33,7 +33,7 @@
             </div>
         </div>
 
-        {# Messages de succès / erreur passés en paramètre d'URL #}
+        {# Success / error messages passed as a URL parameter #}
         {% if request.query_params.get("success") %}
         <div class="notice success">Opération réussie ({{ request.query_params.get("success") }}).</div>
         {% endif %}
@@ -94,7 +94,7 @@
                                 title="Utilisé par {{ item.prompt_count }} prompt(s)">Supprimer</button>
                             {% endif %}
                         </div>
-                        {# Résultat du test affiché sous les boutons #}
+                        {# Test result shown under the buttons #}
                         <span class="test-result" data-test-result="{{ item.provider.provider_id }}"></span>
                     </td>
                 </tr>
@@ -107,12 +107,12 @@
     </div>
 
     <script>
-        // Teste la connexion à un fournisseur (liste ses modèles côté serveur)
+        // Tests the connection to a provider (lists its models on the server side)
         async function testProvider(id) {
             const btn = document.querySelector(`[data-test-id="${id}"]`);
             const result = document.querySelector(`[data-test-result="${id}"]`);
 
-            // État "en cours"
+            // "In progress" state
             btn.disabled = true;
             result.className = 'test-result pending';
             result.textContent = 'Test en cours…';
@@ -121,7 +121,7 @@
                 const r = await fetch(`/backend/providers/${id}/test`);
                 const data = await r.json();
                 if (data.ok && data.warning) {
-                    // Connecté, mais le crédit n'a pas pu être vérifié.
+                    // Connected, but the credit could not be checked.
                     result.className = 'test-result warn';
                     result.textContent = `⚠ ${data.warning}`;
                 } else if (data.ok) {
@@ -129,8 +129,8 @@
                     result.textContent =
                         `✓ Connecté — ${data.count} modèle(s), génération OK (${data.model})`;
                 } else {
-                    // Le crédit épuisé n'est pas une panne : il se règle en
-                    // rechargeant le compte, on le signale donc à part.
+                    // Exhausted credit is not an outage: it is fixed by
+                    // topping up the account, so it is reported separately.
                     result.className = data.kind === 'quota'
                         ? 'test-result warn'
                         : 'test-result ko';

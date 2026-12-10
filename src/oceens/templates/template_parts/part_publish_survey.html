@@ -19,7 +19,7 @@
         }
     }
 
-    // ─── Publication (atomique : sondage + import en une seule requête) ──
+    // ─── Publishing (atomic: survey + import in a single request) ──
     async function publish() {
 
         campus = {{ campus | tojson }};
@@ -66,7 +66,7 @@
     //const filiereNom = this.programsList.find(f => f.id === selectedProgramId)?.name || '';
 
 
-    // Préparer les données du sondage en JSON
+    // Prepare the survey data as JSON
     const surveyData = {
         template_id: selectedTemplateId,
         campus: campus[selectedProgramId],
@@ -86,7 +86,7 @@
         students: this.students
     };
 
-    // Désactiver le bouton pendant le traitement
+    // Disable the button during processing
     const btn = document.querySelector('.btn-publish');
     if (btn) {
         btn.disabled = true;
@@ -107,7 +107,7 @@
             throw new Error(result.error || `Erreur serveur (${response.status})`);
         }
 
-        // Succès — construire le message
+        // Success — build the message
         if (result.nb_emails_lus) {
             this.showNotification(
                 `Sondage publié ! ${result.nb_emails_lus} étudiant(s) traité(s) — ` +
@@ -118,7 +118,7 @@
             this.showNotification('Sondage publié avec succès !', 'success');
         }
 
-        // Attendre un peu pour lire la notification, puis rediriger
+        // Wait a little so the notification can be read, then redirect
 
         setTimeout(() => {
             window.location.href = '/';

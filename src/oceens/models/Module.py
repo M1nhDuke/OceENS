@@ -6,30 +6,30 @@ from sqlmodel import Field, SQLModel
 
 
 class Module(SQLModel, table=True):
-    """Un enseignement (couple matière + enseignant) évalué dans un sondage.
+    """A teaching (subject + teacher pair) evaluated in a survey.
 
-    Un sondage porte sur plusieurs modules ; chaque module associe une UE, un
-    nom de cours et un enseignant. Les réponses (`Answer`) et synthèses
-    (`Summary`) référencent le module concerné.
+    A survey covers several modules; each module links a UE, a
+    course name and a teacher. Answers (`Answer`) and summaries
+    (`Summary`) reference the module concerned.
     """
 
     __tablename__ = "modules"
 
-    # Clé primaire technique
+    # Technical primary key
     module_id: Optional[int] = Field(
         default=None, sa_column=Column("module_id", Integer, primary_key=True)
     )
-    # Nom du cours / de la matière
+    # Name of the course / subject
     name: Optional[str] = Field(default=None, sa_column=Column("name", String))
-    # Nom de l'enseignant évalué
+    # Name of the teacher being evaluated
     teacher: Optional[str] = Field(default=None, sa_column=Column("teacher", String))
-    # Unité d'enseignement de rattachement
+    # Teaching unit it belongs to
     ue: Optional[str] = Field(default=None, sa_column=Column("ue", String))
-    # Vrai s'il n'y a qu'un seul enseignant listé pour ce module
+    # True if only one teacher is listed for this module
     one_teacher_in_list: Optional[bool] = Field(
         default=False, sa_column=Column("one_teacher_in_list", Integer)
     )
-    # Sondage auquel ce module appartient
+    # Survey this module belongs to
     survey_id: Optional[int] = Field(
         default=None,
         sa_column=Column("survey_id", Integer, ForeignKey("surveys.survey_id")),

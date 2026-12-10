@@ -1,16 +1,16 @@
 """
 =============================================================================
-OceENS - Application principale FastAPI
+OceENS - Main FastAPI application
 =============================================================================
-Fabrique l'application et assemble les routeurs. La logique métier vit dans
-les modules dédiés :
+Builds the application and assembles the routers. The business logic lives in
+the dedicated modules:
 
-- `oceens.routers` : les routes, découpées par domaine ;
-- `oceens.core.security` : authentification, rôles et périmètres ;
-- `oceens.core.dependencies` : `templates` et `logger` partagés ;
-- `oceens.services.helpers` : navigation, statistiques, filtres, tri ;
-- `oceens.services` : agrégations, export CSV, client LLM ;
-- `oceens.production_signals` : erreurs et logs envoyés à PostHog.
+- `oceens.routers`: the routes, split by domain;
+- `oceens.core.security`: authentication, roles and scopes;
+- `oceens.core.dependencies`: shared `templates` and `logger`;
+- `oceens.services.helpers`: navigation, statistics, filters, sorting;
+- `oceens.services`: aggregations, CSV export, LLM client;
+- `oceens.production_signals`: errors and logs sent to PostHog.
 """
 
 from contextlib import asynccontextmanager
@@ -53,36 +53,36 @@ from oceens.routers.llm import providers as llm_providers
 load_dotenv()
 
 
-# Fichiers statiques livrés dans le paquet : comme les templates, on les
-# localise par rapport à ce fichier pour ne pas dépendre du répertoire courant.
+# Static files shipped in the package: like the templates, they are
+# located relative to this file so as not to depend on the current directory.
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-# Valeurs de RUN_SUMMARIES_DAEMON interprétées comme "activé"
+# RUN_SUMMARIES_DAEMON values read as "enabled"
 _TRUTHY = {"1", "true", "yes", "on"}
 
 
 def _maybe_start_summaries_daemon():
-    """Lance le daemon de synthèses en process séparé si demandé par l'env.
+    """Starts the summaries daemon as a separate process if the env asks for it.
 
-    Activé uniquement si RUN_SUMMARIES_DAEMON est vrai (1/true/yes/on). En
-    production, `launch.sh` s'en charge déjà : on ne veut donc pas le lancer
-    systématiquement. Retourne le Popen (ou None si non lancé).
+    Enabled only if RUN_SUMMARIES_DAEMON is true (1/true/yes/on). In
+    production, `launch.sh` already does it: so we do not want to start it
+    every time. Returns the Popen (or None if not started).
     """
     if os.environ.get("RUN_SUMMARIES_DAEMON", "").strip().lower() not in _TRUTHY:
         return None
 
     logger.info("Démarrage du daemon de synthèses (RUN_SUMMARIES_DAEMON activé)...")
-    # Le point d'entrée installé, celui-là même que lance `launch.sh`. On le
-    # cherche d'abord à côté de l'interpréteur courant, pour rester dans
-    # l'environnement d'uvicorn même si le PATH pointe ailleurs. À défaut, le
-    # module derrière ce point d'entrée, avec le même interpréteur : un
-    # environnement où le script manque doit quand même générer ses synthèses.
+    # The installed entry point, the very one `launch.sh` starts. We
+    # look for it first next to the current interpreter, to stay in
+    # uvicorn's environment even if PATH points elsewhere. Failing that, the
+    # module behind that entry point, with the same interpreter: an
+    # environment where the script is missing must still generate its summaries.
     command = _summaries_daemon_command()
     return subprocess.Popen(command)
 
 
 def _summaries_daemon_command():
-    """Commande de lancement du daemon : le point d'entrée, sinon son module."""
+    """Command that starts the daemon: the entry point, otherwise its module."""
     bin_dir = Path(sys.executable).parent
     for name in ("oceens-summaries", "oceens-summaries.exe"):
         entry_point = bin_dir / name
@@ -97,12 +97,12 @@ def _summaries_daemon_command():
 
 
 def _warn_about_default_provider():
-    """Journalise ce qui fera échouer chaque synthèse du fournisseur par défaut.
+    """Logs what will make every summary from the default provider fail.
 
-    Ici et non dans le seed : les règles vivent dans `oceens.services`, que
-    `oceens.core` ne peut pas importer. Vérifié à chaque démarrage, et non à
-    la seule création de la ligne, pour couvrir aussi une ligne modifiée à la
-    main.
+    Here and not in the seed: the rules live in `oceens.services`, which
+    `oceens.core` cannot import. Checked at every startup, and not only
+    when the row is created, so that a row changed by hand is covered
+    too.
     """
     with Session(engine) as session:
         provider = session.exec(
@@ -120,16 +120,16 @@ def _warn_about_default_provider():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Cycle de vie de l'application : setup au démarrage, teardown à l'arrêt.
+    """Application lifecycle: setup at startup, teardown at shutdown.
 
-    Avant le `yield` : signaux de production, création des tables, seed
-    initial, et lancement optionnel du daemon de synthèses en parallèle (si
-    RUN_SUMMARIES_DAEMON est activé).
-    Après le `yield` (à l'arrêt) : arrêt du daemon, journalisation, puis envoi
-    des derniers signaux de production.
+    Before the `yield`: production signals, table creation, initial
+    seed, and optional start of the summaries daemon alongside (if
+    RUN_SUMMARIES_DAEMON is enabled).
+    After the `yield` (at shutdown): stops the daemon, logs, then sends
+    the last production signals.
     """
-    # Ici et non à l'import : uvicorn a déjà appliqué sa configuration de
-    # logging, qui retirerait le handler de logs.
+    # Here and not at import: uvicorn has already applied its logging
+    # configuration, which would remove the log handler.
     signals = production_signals.start("oceens")
     app.state.production_signals = signals
 
@@ -138,19 +138,19 @@ async def lifespan(app: FastAPI):
     seed_all_if_necessary()
     _warn_about_default_provider()
 
-    # Lancer le daemon de synthèses en parallèle d'uvicorn (optionnel)
+    # Start the summaries daemon alongside uvicorn (optional)
     daemon_process = _maybe_start_summaries_daemon()
 
     yield
 
-    # Arrêter proprement le daemon à la fermeture de l'application
+    # Stop the daemon cleanly when the application shuts down
     if daemon_process is not None:
         logger.info("Arrêt du daemon de synthèses...")
         daemon_process.terminate()  # SIGTERM : le daemon quitte sa boucle
         try:
             daemon_process.wait(timeout=10)
         except subprocess.TimeoutExpired:
-            daemon_process.kill()  # forcer si toujours vivant après 10s
+            daemon_process.kill()  # force it if still alive after 10s
 
     logger.info("Fermeture de la connexion...")
     signals.shutdown()
@@ -158,25 +158,25 @@ async def lifespan(app: FastAPI):
 
 def create_app():
     """
-    Crée et configure l'application FastAPI fusionnée.
+    Creates and configures the merged FastAPI application.
     """
     app = FastAPI(
         title="OceENS",
         description="Système de gestion et de connexion pour étudiants, professeurs et admins",
         lifespan=lifespan,
     )
-    # Vérifiés dès l'import, pas seulement dans `lifespan` : un réglage PostHog
-    # partiel sort alors avec le code 1, comme les autres configurations
-    # invalides, et non avec le code 3 d'un échec de démarrage d'uvicorn.
+    # Checked at import, not only in `lifespan`: a partial PostHog setting
+    # then exits with code 1, like the other invalid
+    # configurations, and not with the code 3 of a failed uvicorn start.
     production_signals.read_settings()
-    # Remplacé au démarrage par `lifespan`, si les réglages PostHog sont posés.
+    # Replaced at startup by `lifespan`, if the PostHog settings are set.
     app.state.production_signals = production_signals.ProductionSignals()
 
-    # Ajouté avant SessionMiddleware, donc exécuté à l'intérieur : la session
-    # est déjà chargée quand il lit l'utilisateur connecté.
+    # Added before SessionMiddleware, so it runs inside it: the session
+    # is already loaded when it reads the signed-in user.
     @app.middleware("http")
     async def production_signals_context(request: Request, call_next):
-        """Capture l'exception d'une requête avec l'identité de l'utilisateur."""
+        """Captures a request's exception with the user's identity."""
         with request.app.state.production_signals.request_context(request):
             return await call_next(request)
 
@@ -191,7 +191,7 @@ def create_app():
 
     @app.middleware("http")
     async def redirect_errors(request: Request, call_next):
-        """Renvoie toute erreur vers l'accueil, qui choisit le dashboard."""
+        """Sends any error back to the home page, which picks the dashboard."""
         response = await call_next(request)
 
         if response.status_code == 404 and request.url.path != "/":
@@ -201,12 +201,12 @@ def create_app():
     # Routeur d'authentification (login/logout/callback Azure Entra ID)
     app.include_router(auth_router)
 
-    # Fichiers statiques (les templates Jinja sont montés dans dependencies.py)
+    # Static files (the Jinja templates are mounted in dependencies.py)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-    # ┌─ Assemblage des routeurs ──────────────────────────────────────────┐
-    # L'ordre reproduit celui de l'ancien app.py : api, puis dashboard,
-    # puis backend. La page d'accueil reste sans préfixe.
+    # ┌─ Assembling the routers ───────────────────────────────────────────┐
+    # The order reproduces that of the old app.py: api, then dashboard,
+    # then backend. The home page stays without a prefix.
     app.include_router(pages.router)
 
     for module in (surveys, students, users, summaries, sections_questions):
@@ -229,14 +229,14 @@ app = create_app()
 # └──────────────────────────────────────────────────────────────────────┘
 
 
-# Réglages du serveur ASGI. Les proxys dont uvicorn croit `X-Forwarded-Proto`
-# n'y figurent pas exprès : uvicorn les lit dans FORWARDED_ALLOW_IPS (par défaut
-# 127.0.0.1 seul), que chaque déploiement règle sur son propre proxy.
+# ASGI server settings. The proxies whose `X-Forwarded-Proto` uvicorn trusts
+# are deliberately not listed here: uvicorn reads them from FORWARDED_ALLOW_IPS (by default
+# 127.0.0.1 only), which each deployment sets to its own proxy.
 SERVER_OPTIONS = {"host": "0.0.0.0", "port": 8000}
 
 
 def run():
-    """Point d'entrée de la commande `oceens` : démarre le serveur ASGI."""
+    """Entry point of the `oceens` command: starts the ASGI server."""
     uvicorn.run("oceens.main:app", **SERVER_OPTIONS)
 
 

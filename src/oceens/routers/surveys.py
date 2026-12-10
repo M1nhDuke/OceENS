@@ -20,9 +20,9 @@ from oceens.services.visualisation_data import bilingual_text, get_visualisation
 router = APIRouter(tags=["API"], prefix="/api")
 
 
-# ── Modèles de corps de requête pour la création d'un sondage complet ──
-# Structure imbriquée : un sondage contient des UE, qui contiennent des
-# modules, qui listent leurs enseignants ; plus la liste des étudiants conviés.
+# ── Request body models for creating a complete survey ──
+# Nested structure: a survey contains UEs, which contain
+# modules, which list their teachers; plus the list of invited students.
 class ModuleCreate(BaseModel):
     id: int
     name: str
@@ -46,7 +46,7 @@ class SurveyFullCreate(BaseModel):
     students: List[str]
 
 
-# ┌─ API : Création d'un survey (accès restreint Admin + RP-RM) ────┐
+# ┌─ API: Creating a survey (restricted to Admin + RP-RM) ──────────┐
 @router.post("/surveys")
 async def create_survey(
     request: Request,
@@ -54,10 +54,10 @@ async def create_survey(
     survey: SurveyFullCreate,
 ):
     """
-    Crée un survey ET importe les étudiants en une seule transaction.
-    Si l'import Excel échoue, le survey est annulé (ROLLBACK).
+    Creates a survey AND imports the students in a single transaction.
+    If the Excel import fails, the survey is cancelled (ROLLBACK).
     """
-    # ── Sécurité : vérifier que l'utilisateur est Admin ou RP-RM ──
+    # ── Security: check that the user is an Admin or RP-RM ──
     auth_result = require_roles(request, session, ["admin", "program_manager"])
     if auth_result is None:
         return JSONResponse(
@@ -66,7 +66,7 @@ async def create_survey(
         )
     user,roles = auth_result
 
-    # ── Sécurité : vérifier que la program est autorisée pour le RP-RM ──
+    # ── Security: check that the programme is allowed for the RP-RM ──
     allowed_programs = []
     for role in roles:
         if role.startswith("program_manager"):
@@ -100,7 +100,7 @@ async def create_survey(
     try:
         with session.begin_nested():
             with session.no_autoflush:
-                # ── Étape 1 : Créer le survey ──
+                # ── Step 1: Create the survey ──
 
                 new_survey = Survey(
                     template_id=survey.template_id,
@@ -110,11 +110,11 @@ async def create_survey(
                     status=0,
                 )
                 session.add(new_survey)
-                session.flush()  # Pour obtenir survey_id généré
+                session.flush()  # To get the generated survey_id
 
                 survey_id = new_survey.survey_id
 
-                # ── Étape 2 : Créer les modules ──
+                # ── Step 2: Create the modules ──
                 for ue in survey.ues:
                     for module_data in ue.modules:
                         module_data.teachers = [t.title() for t in module_data.teachers] # Teacher Name always titled (Capitalize each word)
@@ -133,7 +133,7 @@ async def create_survey(
                         )
                         session.add(new_module)
 
-                # ── Étape 3 : Importer les étudiants (si fichier fourni) ──
+                # ── Step 3: Import the students (if a file was provided) ──
                 if survey.students:
                     email_to_user_id: Dict[str, int] = {}
 
@@ -172,9 +172,9 @@ async def create_survey(
 
                     user_ids = list(email_to_user_id.values())
                     if user_ids:
-                        # On ne supprime PAS les anciennes affectations.
-                        # Un étudiant peut être affecté à plusieurs sondages sur plusieurs années.
-                        # On vérifie seulement si l'affectation existe déjà pour CE sondage.
+                        # We do NOT delete the old assignments.
+                        # A student can be assigned to several surveys over several years.
+                        # We only check whether the assignment already exists for THIS survey.
                         existing_respondent_user_ids = session.exec(
                             select(Respondent.user_id).where(
                                 # Respondent.template_id == survey.template_id,
@@ -190,7 +190,7 @@ async def create_survey(
                         # Insertion (INSERT) : ajouter uniquement les nouvelles affectations
                         for user_id in user_ids:
                             if user_id in existing_respondent_user_ids:
-                                continue  # Déjà affecté à ce sondage, on ne fait rien
+                                continue  # Already assigned to this survey, do nothing
                             new_repondre = Respondent(
                                 survey_id=survey_id,
                                 user_id=user_id,
@@ -204,7 +204,7 @@ async def create_survey(
                         nb_repondre_inseres,
                     )
 
-        # Si on arrive ici, le COMMIT a été fait par le context manager
+        # If we get here, the COMMIT was done by the context manager
         logger.info("[SONDAGE+IMPORT] Transaction COMMIT réussie !")
 
     except Exception as e:
@@ -239,12 +239,12 @@ async def create_survey(
 # ┌─ Page questionnaire ─────────────────────────────────────────────┐
 @router.get("/surveys/{survey_id}", response_class=HTMLResponse)
 def questionnaire_page(request: Request, survey_id: int, session: SessionDep):
-    """Affiche le questionnaire à remplir par un étudiant convié.
+    """Shows the questionnaire an invited student fills in.
 
-    Vérifie que l'étudiant est bien un respondent du sondage, puis assemble
-    tout le contexte d'affichage : sections, questions, options (bilingues),
-    modules groupés par UE. Cas particulier : une question NPS sans options
-    génère une échelle 0–10 à la volée.
+    Checks that the student is indeed a respondent of the survey, then assembles
+    the whole display context: sections, questions, options (bilingual),
+    modules grouped by UE. Special case: an NPS question with no options
+    generates a 0–10 scale on the fly.
     """
     survey = session.exec(
         select(Survey).where(
@@ -278,13 +278,13 @@ def questionnaire_page(request: Request, survey_id: int, session: SessionDep):
     ).first()
 
 
-    # ── État du sondage ─────────────────────────────────────────────
+    # ── Survey state ────────────────────────────────────────────────
     survey_is_closed = (survey.status != 1)
 
-    # ── Vérifier si l'utilisateur connecté a déjà répondu ───────────
+    # ── Check whether the signed-in user has already answered ───────
     user_has_answered = respondent.submission_date is not None
 
-    # ── Chargement des données du questionnaire ─────────────────────
+    # ── Loading the questionnaire data ──────────────────────────────
     sections = session.exec(
         select(Section)
         .where(Section.template_id == survey.template_id)
@@ -411,7 +411,7 @@ def questionnaire_page(request: Request, survey_id: int, session: SessionDep):
             }
         )
 
-    # ── Grouper les modules par UE ───────────────────────────────────
+    # ── Group the modules by UE ──────────────────────────────────────
     ues_data = {}
 
     for mod_data in modules_data:
@@ -458,7 +458,7 @@ def questionnaire_page(request: Request, survey_id: int, session: SessionDep):
 # └────────────────────────────────────────────────────────────────┘
 
 
-# Une réponse individuelle envoyée par le front (choix ou texte libre)
+# One individual answer sent by the front end (choice or free text)
 class AnswerItem(BaseModel):
     section_id: int
     question_id: int
@@ -468,12 +468,12 @@ class AnswerItem(BaseModel):
     teacher: Optional[str] = None
 
 
-# L'ensemble des réponses soumises pour un sondage
+# All the answers submitted for a survey
 class SurveySubmission(BaseModel):
     answers: List[AnswerItem]
 
 
-# ┌─ API : Soumission des réponses du questionnaire ─────────────────┐
+# ┌─ API: Submitting the questionnaire's answers ─────────────────────┐
 @router.post("/surveys/{survey_id}")
 def submit_reponses(
     request: Request,
@@ -481,14 +481,14 @@ def submit_reponses(
     submission: SurveySubmission,
     session: SessionDep,
 ):
-    """Enregistre les réponses d'un étudiant à un sondage.
+    """Saves a student's answers to a survey.
 
-    Contrôles successifs : connecté, connu en base, sondage existant et ouvert,
-    étudiant convié, pas déjà répondu, questions/options valides. Puis crée une
-    Submission + les Answer, et marque le Respondent comme ayant répondu.
-    Le tout dans une transaction (rollback en cas d'erreur).
+    Checks in turn: signed in, known in the database, survey exists and is open,
+    student invited, not already answered, valid questions/options. Then creates a
+    Submission + the Answers, and marks the Respondent as having answered.
+    All in one transaction (rollback on error).
     """
-    # 1. Authentification : récupérer l'utilisateur connecté (Azure Entra ID)
+    # 1. Authentication: get the signed-in user (Azure Entra ID)
     user = get_current_user(request)
     if not user:
         return JSONResponse(
@@ -496,7 +496,7 @@ def submit_reponses(
             status_code=401,
         )
 
-    # 2. Résoudre l'user_id depuis l'email de l'utilisateur connecté
+    # 2. Resolve the user_id from the signed-in user's email
     db_user = session.exec(
         select(User).where(User.mail == user["email"].casefold())
     ).first()
@@ -510,7 +510,7 @@ def submit_reponses(
             status_code=403,
         )
 
-    # 3. Vérifier que le survey existe
+    # 3. Check that the survey exists
     survey = session.exec(
         select(Survey).where(
             Survey.survey_id == survey_id,
@@ -526,8 +526,8 @@ def submit_reponses(
             content={"error": "Le sondage est fermé"}, status_code=403
         )
 
-    # 4. Vérifier que cet élève est assigné à ce sondage (table Respondent)
-    #    Règle stricte : pas de INSERT, UPDATE uniquement
+    # 4. Check that this student is assigned to this survey (Respondent table)
+    #    Strict rule: no INSERT, UPDATE only
     respondent = session.exec(
         select(Respondent).where(
             Respondent.survey_id == survey_id,
@@ -542,7 +542,7 @@ def submit_reponses(
             status_code=403,
         )
 
-    # 5. Vérifier que l'élève n'a pas déjà soumis ses réponses
+    # 5. Check that the student has not already submitted their answers
     if (
         respondent.submission_date != None
     ):  # submission_date NOT NULL = has_answered
@@ -553,8 +553,8 @@ def submit_reponses(
             status_code=409,
         )
 
-    # 6. Sécurité anti-triche : vérifier que toutes les questions soumises
-    #    appartiennent bien au template de ce sondage (pas d'injection d'IDs)
+    # 6. Anti-cheating: check that every submitted question
+    #    really belongs to this survey's template (no ID injection)
     submitted_question_ids = {rep.question_id for rep in submission.answers}
     valid_question_ids = set()
     if submitted_question_ids:
@@ -579,7 +579,7 @@ def submit_reponses(
             status_code=422,
         )
 
-    # 7. Vérifier que chaque option choisie existe ET correspond à sa question
+    # 7. Check that each chosen option exists AND matches its question
     submitted_option_ids = {
         rep.option_id for rep in submission.answers if rep.option_id is not None
     }
@@ -607,18 +607,18 @@ def submit_reponses(
 
     try:
         with session.begin_nested():
-            # Création d'une soumission anonyme.
-            # SQLite génère automatiquement submission_id via l'autoincrement.
+            # Create an anonymous submission.
+            # SQLite generates submission_id automatically through autoincrement.
             new_submission = Submission(
                 survey_id=survey_id,
                 created_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             )
             session.add(new_submission)
-            session.flush()  # Pour obtenir submission_id généré
+            session.flush()  # To get the generated submission_id
 
             submission_id = new_submission.submission_id
 
-            # Insérer chaque réponse individuelle dans la table answers
+            # Insert each individual answer into the answers table
             for rep in submission.answers:
                 selected_option = options_by_id.get(rep.option_id)
                 new_reponse = Answer(
@@ -635,7 +635,7 @@ def submit_reponses(
                 )
                 session.add(new_reponse)
 
-            # UPDATE de la ligne Respondent : marquer comme répondu
+            # UPDATE the Respondent row: mark as answered
             respondent.submission_date = datetime.now().strftime(
                 "%Y-%m-%d %H:%M:%S"
             )
@@ -664,7 +664,7 @@ def update_survey_status(
     session: SessionDep,
     status: int = Form(...),
 ):
-    """Ouvre (1) ou ferme (0) un sondage, selon le périmètre de l'utilisateur."""
+    """Opens (1) or closes (0) a survey, according to the user's scope."""
     auth_result = require_roles(request, session, ["admin", "program_manager"])
     if auth_result is None:
         return JSONResponse(
@@ -723,10 +723,10 @@ def delete_survey(
     request: Request,
     session: SessionDep,
 ):
-    """Supprime un sondage et toutes ses données liées.
+    """Deletes a survey and all its related data.
 
-    Accessible via DELETE (fetch API → réponse JSON) ou POST (formulaire →
-    redirection dashboard). La suppression en cascade est déléguée à
+    Reachable through DELETE (fetch API → JSON response) or POST (form →
+    dashboard redirect). The cascading deletion is delegated to
     delete_survey_with_relations().
     """
     auth_result = require_roles(request, session, ["admin", "program_manager"])
@@ -771,12 +771,12 @@ def delete_survey(
 
 # └────────────────────────────────────────────────────────────────┘
 
-# ┌─ Route : Dashboards par rôle ────────────────────────────────────┐
+# ┌─ Route: Per-role dashboards ─────────────────────────────────────┐
 
 
 @router.get("/surveys/{survey_id}/export")
 def export_sondage_csv(request: Request, survey_id: int, session: SessionDep):
-    """Exporte les réponses d'un sondage au format CSV (rôles résultats)."""
+    """Exports a survey's answers as CSV (results roles)."""
     user,roles = require_roles(
         request,
         session,
@@ -796,7 +796,7 @@ def export_sondage_csv(request: Request, survey_id: int, session: SessionDep):
             status_code=error_or_warning["status_code"],
         )
 
-    # Utilisation de la BDD locale pour le loader sqlite3 natif
+    # Using the local database for the native sqlite3 loader
     survey_obj = load_sondage_complet(survey_id)
 
     resp = generate_csv_response(survey_obj)
@@ -808,7 +808,7 @@ def export_sondage_csv(request: Request, survey_id: int, session: SessionDep):
 
 @router.get("/surveys/{survey_id}/visualisation", response_class=HTMLResponse)
 def visualisation_page(request: Request, survey_id: int, session: SessionDep):
-    """Affiche la page de visualisation des résultats d'un sondage."""
+    """Shows the results visualisation page of a survey."""
     user,roles = require_roles(
         request,
         session,
@@ -834,9 +834,9 @@ def visualisation_page(request: Request, survey_id: int, session: SessionDep):
     context = get_visualisation_context2(survey_id)
     context["user"] = user
 
-    # URL de retour = page qui a envoyé l'utilisateur ici (dashboard admin,
-    # program_manager, etc.). Si le referer est la page elle-même (rechargement)
-    # ou absent, on retombe sur l'accueil.
+    # Return URL = the page that sent the user here (admin dashboard,
+    # program_manager, etc.). If the referer is the page itself (reload)
+    # or missing, we fall back to the home page.
     referer = request.headers.get("referer", "")
     current_path = str(request.url)
     context["back_url"] = referer if referer and referer != current_path else "/"

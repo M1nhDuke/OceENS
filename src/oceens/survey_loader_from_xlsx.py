@@ -1,11 +1,11 @@
-"""Script d'import d'un sondage depuis des fichiers Excel (syllabus + réponses).
+"""Script that imports a survey from Excel files (syllabus + answers).
 
-Outil en ligne de commande (hors application web) : crée un sondage, ses
-modules (depuis le syllabus) et toutes les réponses (depuis l'export du
-formulaire). Les colonnes du fichier de réponses sont repérées par mots-clés,
-et chaque bloc de questions est lu par décalage de colonnes/d'IDs.
+Command-line tool (outside the web application): creates a survey, its
+modules (from the syllabus) and all the answers (from the form's
+export). The columns of the answers file are found by keywords,
+and each block of questions is read by column/ID offsets.
 
-Usage : uv run python -m oceens.survey_loader_from_xlsx SYLLABUS FORMS PROGRAM
+Usage: uv run python -m oceens.survey_loader_from_xlsx SYLLABUS FORMS PROGRAM
 SEMESTER YEAR
 """
 
@@ -17,20 +17,20 @@ from sqlmodel import Session, select, func
 from oceens.models import  Survey, Submission, Answer, Option,Module,Program
 
 def process_section(session,df,column_name, initial_question_id, module_id=None, teacher=None, rowsMask=None):
-    """Importe un bloc de questions à partir d'une colonne de départ du fichier.
+    """Imports a block of questions from a starting column of the file.
 
-    Un "bloc" suit toujours le même schéma de colonnes consécutives à partir de
-    `column_name` (satisfaction, insatisfaction, questions ouvertes...). Les
-    question_id sont dérivés de `initial_question_id` par décalage (+1, +2, +4)
-    et les colonnes par décalage depuis `loc` (loc+1, loc+2, ...).
+    A "block" always follows the same pattern of consecutive columns starting at
+    `column_name` (satisfaction, dissatisfaction, open questions...). The
+    question_ids are derived from `initial_question_id` by offset (+1, +2, +4)
+    and the columns by offset from `loc` (loc+1, loc+2, ...).
 
     Args:
-        column_name: colonne de départ du bloc dans le DataFrame.
-        initial_question_id: id de la première question du bloc.
-        module_id/teacher: renseignés pour les blocs module/enseignant.
-        rowsMask: filtre optionnel de lignes (ex: réponses d'un enseignant précis).
+        column_name: starting column of the block in the DataFrame.
+        initial_question_id: id of the block's first question.
+        module_id/teacher: set for the module/teacher blocks.
+        rowsMask: optional row filter (e.g. answers about one specific teacher).
     """
-    # Restreindre aux lignes concernées (ex: un enseignant donné)
+    # Restrict to the rows concerned (e.g. a given teacher)
     if rowsMask is not None:
         df=df[rowsMask]
     loc = df.columns.get_loc(column_name)
@@ -99,7 +99,7 @@ def process_section(session,df,column_name, initial_question_id, module_id=None,
             question_id=question_id,
             value=answer_row,
             module_id=module_id,
-            teacher=teacher.title() if teacher is not None else None,  # Cohérence de casse avec les autres blocs
+            teacher=teacher.title() if teacher is not None else None,  # Consistent case with the other blocks
         )
         session.add(answer)
         session.flush()
@@ -158,13 +158,13 @@ def process_section(session,df,column_name, initial_question_id, module_id=None,
         
        
 if __name__ == "__main__":
-    # 1. Valider les arguments de la ligne de commande
+    # 1. Validate the command-line arguments
     if len(sys.argv) < 6:
         print(f"{sys.argv[0]} SYLLABUS_FILE FORMS_FILE PROGRAM SEMESTER SCHOOL_YEAR")
         exit(0)
     syllabus_file,forms_file,program,semester,school_year=sys.argv[1:6]
     session=Session(engine)
-    # 2. Vérifier que la filière existe
+    # 2. Check that the programme exists
     program_row = session.exec(select(Program).where(Program.code==program)).first()
     if not program_row:
         print(f"Le code {program} n'existe pas dans la base Program. Merci de vérifier.")
@@ -175,17 +175,17 @@ if __name__ == "__main__":
     if survey is not None:
         print(f"Un sondage existe déjà pour la même formation/même semestre/même année.\nid:{survey.survey_id}")
         exit(1)
-    # 3. Créer le sondage (fermé par défaut)
+    # 3. Create the survey (closed by default)
     survey=Survey(template_id=1,
                     program=program,
                     semester=semester,
                     school_year=school_year,
                     status=0)
     session.add(survey)
-    session.flush()  # Pour obtenir le survey_id généré
+    session.flush()  # To get the generated survey_id
     survey_id = survey.survey_id
 
-    # 4. Importer les modules depuis le syllabus
+    # 4. Import the modules from the syllabus
     if syllabus_file:
         df = pd.read_excel(syllabus_file)
         modules={}
@@ -201,11 +201,11 @@ if __name__ == "__main__":
             session.flush()
             modules[module.name]=module
     
-    # 5. Importer les réponses depuis l'export du formulaire
+    # 5. Import the answers from the form's export
     if forms_file:
         df = pd.read_excel(forms_file)
 
-        # Une soumission par ligne du fichier (horodatée par "Heure de fin")
+        # One submission per row of the file (timestamped by "Heure de fin")
         submission_ids=[]
         for created_at in df['Heure de fin']:
             submission = Submission(survey_id=survey_id,created_at=created_at.strftime('%Y-%m-%d %X'))
@@ -214,8 +214,8 @@ if __name__ == "__main__":
             submission_ids.append(submission.submission_id)
 
         #df.replace(r"\xa0", '*', regex=True)
-        # Retirer les colonnes techniques du formulaire (notes, identité, méta)
-        # pour ne garder que les colonnes de réponses à traiter
+        # Remove the form's technical columns (scores, identity, meta)
+        # to keep only the answer columns to process
         try:
             df = df[df.columns.drop(list(df.filter(regex='Feedback -')))]
             df = df[df.columns.drop(list(df.filter(regex='Points -')))]
@@ -224,9 +224,9 @@ if __name__ == "__main__":
         except KeyError as e:
             print(f'{e}')
 
-        # Chaque section est repérée par mots-clés dans les intitulés de colonnes,
-        # puis déléguée à process_section avec l'id de sa première question.
-        # Section Campus
+        # Each section is found by keywords in the column headings,
+        # then handed to process_section with the id of its first question.
+        # Campus section
         mask = df.columns.str.contains("expérience étudiante") & df.columns.str.contains("campus")
         target_cols = df.columns[mask].tolist()
         process_section(session,df,target_cols[0],1)

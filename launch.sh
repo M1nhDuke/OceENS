@@ -2,13 +2,13 @@
 
 cd /home/mde-admin/OceENS
 
-# uv crée .venv et y installe le projet et ses dépendances, aux versions du
-# lock. Idempotent : sans changement, la commande ne fait rien.
+# uv creates .venv and installs the project and its dependencies in it, at the
+# lock's versions. Idempotent: with nothing changed, the command does nothing.
 uv sync --frozen
 
-# Les deux processus sont lancés par leurs points d'entrée installés
-# (`oceens`, `oceens-summaries`), et reconnus dans la table des processus par
-# le chemin de ces mêmes points d'entrée.
+# Both processes are started by their installed entry points
+# (`oceens`, `oceens-summaries`), and recognised in the process table by
+# the path of those same entry points.
 if pgrep -f "bin/oceens$" > /dev/null; then
 	echo "Website already launched"
 else

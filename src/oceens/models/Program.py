@@ -4,20 +4,20 @@ from sqlalchemy import Column, Float, ForeignKey, Integer, String, Text
 from sqlmodel import Field, SQLModel
 
 class Program(SQLModel, table=True):
-    """Une filière (formation) de l'EPF, ex: "INFO", "GEN".
+    """An EPF programme (degree track), e.g. "INFO", "GEN".
 
-    La clé primaire est le `code` de la filière (pas un ID technique) : c'est
-    lui qu'on retrouve dans les périmètres de rôles (`program_manager:<code>`)
-    et sur les sondages (`Survey.program`).
+    The primary key is the programme's `code` (not a technical ID): it is
+    what appears in role scopes (`program_manager:<code>`)
+    and on surveys (`Survey.program`).
     """
 
     __tablename__ = "programs"
 
-    # Code de la filière = clé primaire métier (ex: "INFO")
+    # Programme code = business primary key (e.g. "INFO")
     code: str = Field(sa_column=Column("code", String, primary_key=True))
 
-    # Libellé lisible de la filière
+    # Readable label of the programme
     name: str = Field(sa_column=Column("name", String, nullable=False))
 
-    # Campus de rattachement de la filière
+    # Campus the programme belongs to
     campus: str = Field(sa_column=Column("campus", String, nullable=False))

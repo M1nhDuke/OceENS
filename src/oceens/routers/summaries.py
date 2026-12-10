@@ -1,4 +1,4 @@
-"""Declenchement et suppression des syntheses LLM."""
+"""Starting and deleting LLM summaries."""
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -13,20 +13,20 @@ from oceens.core.security import parse_rprm_formations, require_roles
 router = APIRouter(tags=["API"], prefix="/api")
 
 
-# Corps de requête : le prompt LLM à utiliser pour la génération
+# Request body: the LLM prompt to use for generation
 class SummaryRequest(BaseModel):
     prompt_id: int
 
 
 @router.post("/surveys/{survey_id}/generate-summaries")
 def generate_summaries(request: Request, survey_id: int, request_data: SummaryRequest, session: SessionDep):
-    """Prépare la file de synthèses LLM pour un sondage fermé.
+    """Prepares the LLM summaries queue for a closed survey.
 
-    Ne génère pas les synthèses directement : insère des lignes `Summary` avec
-    http_status=0 (en attente). C'est le daemon qui les traitera ensuite.
-    Passe le sondage en status=2 (génération en cours) pour verrouiller.
+    Does not generate the summaries directly: inserts `Summary` rows with
+    http_status=0 (pending). The daemon processes them afterwards.
+    Sets the survey to status=2 (generation running) to lock it.
     """
-    # ── Sécurité : admin, RP ou animateur ──
+    # ── Security: admin, RP or facilitator ──
     auth_result = require_roles(
         request, session, ["admin", "program_manager", "facilitator"]
     )
@@ -34,13 +34,13 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
         return JSONResponse(content={"error": "Accès refusé."}, status_code=403)
     user,roles = auth_result
 
-    # Filières autorisées pour cet utilisateur (périmètre RP)
+    # Programmes allowed for this user (RP scope)
     allowed_programs = []
     for role in roles:
         if role.startswith("program_manager"):
             allowed_programs.extend(parse_rprm_formations(role))
 
-    # Vérifier accès au sondage + périmètre
+    # Check access to the survey + scope
     survey, error_or_warning, _, _ = check_survey_access_and_status(
         session, survey_id, roles, allowed_programs
     )
@@ -49,13 +49,13 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
             content={"error": error_or_warning["error"]},
             status_code=error_or_warning["status_code"],
         )
-    # status 2 = déjà en cours de génération → refuser
+    # status 2 = generation already running → refuse
     if survey.status == 2:
         return JSONResponse(
             content={"error": "Le sondage est déjà en cours de génération."},
             status_code=409,
         )
-    # status 0 = fermé (requis) ; toute autre valeur = pas prêt
+    # status 0 = closed (required); any other value = not ready
     if survey.status != 0:
         return JSONResponse(
             content={"error": "Le sondage n'est pas fermé."},
@@ -68,12 +68,12 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
     try:
         prompt_id = request_data.prompt_id
 
-        # Verrouiller le sondage en "génération en cours"
+        # Lock the survey as "generation running"
         survey.status=2
         session.add(survey)
 
-        # Récupérer les combinaisons distinctes (module, enseignant, question)
-        # pour lesquelles il existe des réponses ouvertes (verbatims) à synthétiser
+        # Get the distinct (module, teacher, question) combinations
+        # for which there are open answers (free text) to summarise
         answers = session.exec(select(Answer.module_id,Answer.teacher,Answer.question_id)
                 .join(Submission,Submission.submission_id==Answer.submission_id)
                 .join(Question,Question.question_id==Answer.question_id)
@@ -81,7 +81,7 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
                 .group_by(Answer.question_id,Answer.module_id,Answer.teacher)
                 ).all()
 
-        # Aucun verbatim → rien à synthétiser, on annule
+        # No free text → nothing to summarise, cancel
         if not answers:
             session.rollback()
             return JSONResponse(
@@ -90,15 +90,15 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
             )
 
 
-        # Construire une ligne Summary par combinaison, en attente (http_status=0)
+        # Build one Summary row per combination, pending (http_status=0)
         rows_to_insert = [{"survey_id":survey_id, "module_id":a[0], "teacher":a[1], "question_id":a[2], "prompt_id":prompt_id, "http_status":0, "summary_text":None, "metadata_text":None} for a in answers]
         logger.info("Résumés à insérer : %s", rows_to_insert)
 
-        # Insertion en masse dans la file de synthèses
+        # Bulk insert into the summaries queue
         session.exec(insert(Summary),params=rows_to_insert)
         session.commit()
     except Exception as e:
-        # En cas d'erreur, tout annuler pour ne pas laisser le sondage bloqué
+        # On error, roll everything back so the survey is not left locked
         session.rollback()
         return JSONResponse(
             content={"error": f"Impossible d'ajouter ces résumés. ({e})"},
@@ -110,12 +110,12 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
 
 @router.post("/surveys/{survey_id}/destroy-summaries")
 def destroy_summaries(request: Request, survey_id: int, session: SessionDep):
-    """Supprime toutes les synthèses d'un sondage et le rouvre (status=0).
+    """Deletes every summary of a survey and reopens it (status=0).
 
-    Opération inverse de generate-summaries : vide la file `Summary` pour ce
-    sondage et remet son statut à fermé.
+    The reverse of generate-summaries: empties the `Summary` queue for this
+    survey and sets its status back to closed.
     """
-    # ── Sécurité : admin, RP ou animateur ──
+    # ── Security: admin, RP or facilitator ──
     auth_result = require_roles(
         request, session, ["admin", "program_manager", "facilitator"]
     )
@@ -123,13 +123,13 @@ def destroy_summaries(request: Request, survey_id: int, session: SessionDep):
         return JSONResponse(content={"error": "Accès refusé."}, status_code=403)
     user,roles = auth_result
 
-    # Filières autorisées (périmètre RP)
+    # Allowed programmes (RP scope)
     allowed_programs = []
     for role in roles:
         if role.startswith("program_manager"):
             allowed_programs.extend(parse_rprm_formations(role))
 
-    # Vérifier accès au sondage + périmètre
+    # Check access to the survey + scope
     survey, error_or_warning, _, _ = check_survey_access_and_status(
         session, survey_id, roles, allowed_programs
     )
@@ -142,11 +142,11 @@ def destroy_summaries(request: Request, survey_id: int, session: SessionDep):
     logger.info("DESTROY")
 
     try:
-        # Remettre le sondage à l'état fermé
+        # Put the survey back to the closed state
         survey.status=0
         session.add(survey)
 
-        # Supprimer toutes les synthèses de ce sondage
+        # Delete every summary of this survey
         session.exec(delete(Summary)
                 .where(Summary.survey_id == survey_id)
                 )
@@ -158,8 +158,8 @@ def destroy_summaries(request: Request, survey_id: int, session: SessionDep):
             status_code=500,
         )
 
-    # Rediriger vers la page d'origine (referer sans ses paramètres éventuels)
+    # Redirect to the original page (referer without any parameters)
     return RedirectResponse(
-        url=request.headers.get("referer","/").split('?')[0], # Referer sans les paramètres éventuels
+        url=request.headers.get("referer","/").split('?')[0], # Referer without any parameters
         status_code=303,
     )

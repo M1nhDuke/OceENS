@@ -5,19 +5,19 @@ from sqlmodel import Field, SQLModel
 
 
 class StatValue(SQLModel, table=True):
-    """Valeur d'une statistique calculée pour un sondage donné.
+    """Value of a statistic computed for a given survey.
 
-    Ex: pour le sondage 12, la stat "NPS" vaut 42.0. La définition de la stat
-    (échelle de couleur, libellé, etc.) est dans la table `stats` ; ici on ne
-    stocke que la valeur numérique par (sondage, nom de stat).
+    E.g. for survey 12, the "NPS" stat is 42.0. The stat's definition
+    (colour scale, label, etc.) is in the `stats` table; here we only
+    store the numeric value per (survey, stat name).
 
-    Clé primaire composite (survey_id, name) : une seule valeur par stat et
-    par sondage.
+    Composite primary key (survey_id, name): a single value per stat and
+    per survey.
     """
 
     __tablename__ = "stat_values"
 
-    # Partie 1 de la clé : à quel sondage se rapporte cette valeur
+    # Part 1 of the key: which survey this value relates to
     survey_id: Optional[int] = Field(
         default=None,
         sa_column=Column(
@@ -27,9 +27,9 @@ class StatValue(SQLModel, table=True):
             primary_key=True,
         ),
     )
-    # Partie 2 de la clé : nom de la stat (référence logique vers stats.name)
+    # Part 2 of the key: name of the stat (logical reference to stats.name)
     name: str = Field(
         sa_column=Column("name", String, primary_key=True)
     )
-    # La valeur numérique calculée
+    # The computed numeric value
     value: float = Field(sa_column=Column("value", Float, nullable=False))

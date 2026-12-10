@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════
-   Paramétrage — Thème EPF (blanc/rouge #DF251F)
+   Survey settings — EPF theme (white/red #DF251F)
    ═══════════════════════════════════════════════════════ */
 
 /* --- Conteneur principal --- */
@@ -7,7 +7,7 @@
     margin-top: 10px;
 }
 
-/* --- Ligne de sélecteurs Campus / Filière --- */
+/* --- Campus / Programme selector row --- */
 .param-selectors {
     display: flex;
     gap: 15px;
@@ -78,7 +78,7 @@
     gap: 10px;
 }
 
-/* --- Bloc UE (accordéon) --- */
+/* --- UE block (accordion) --- */
 .param-ue {
     border: 1px solid #ddd;
     border-radius: 6px;
@@ -244,7 +244,7 @@
     font-weight: 500;
 }
 
-/* --- Sélection des professeurs --- */
+/* --- Teacher selection --- */
 .param-module-profs {
     flex: 1;
     min-width: 200px;
@@ -253,7 +253,7 @@
     gap: 4px;
 }
 
-/* Sélecteur de professeurs (Select2) */
+/* Teacher selector (Select2) */
 .param-profs-select {
     width: 100%;
 }
@@ -365,7 +365,7 @@
 }
 
 /* ═══════════════════════════════════════════════════════
-   Drag & Drop Zone — Import étudiants (.xlsx)
+   Drag & Drop Zone — Student import (.xlsx)
    ═══════════════════════════════════════════════════════ */
 
 .dropzone-section {
