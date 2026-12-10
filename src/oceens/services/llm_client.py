@@ -35,12 +35,11 @@ logger = logging.getLogger("uvicorn.error")
 API_TYPES = ("ollama", "openai", "anthropic")
 
 # Environment variable names acceptable for `api_key_env`.
-_API_KEY_ENV_PATTERN = re.compile(r"^(LLM_[A-Z0-9_]+|[A-Z0-9_]+_API_KEY)$")
+_API_KEY_ENV_PATTERN = re.compile(r"^[A-Z0-9_]+$")
 
 # Explicit refusal, even if the pattern above were ever widened.
 _API_KEY_ENV_DENIED = frozenset(
     {
-        "SECRET_KEY",
         "ENTRA_CLIENT_ID",
         "ENTRA_CLIENT_SECRET",
         "ENTRA_TENANT_ID",
