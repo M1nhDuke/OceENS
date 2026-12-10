@@ -1,10 +1,13 @@
-# The architecture check, run on every push and every pull request. It is the
-# same two commands as locally, from a fresh checkout: an import that reaches
-# past a package's public surface, or a cycle between packages, fails the run.
+# The checks, run on every push and every pull request, from a fresh checkout:
+# - architecture: an import that reaches past a package's public surface, or a
+#   cycle between packages, fails the run;
+# - test: a failing test fails the run.
+# The two jobs run in parallel, with no `needs:` between them, so a failure in
+# one never skips the other.
 #
 # This workflow reports; it does not require. Making a check required is a
 # branch-protection setting of a repository, not something a branch can carry.
-name: Architecture
+name: CI
 
 on: [push, pull_request]
 
@@ -36,3 +39,22 @@ jobs:
 
       - name: No import cycle between packages
         run: uv run python scripts/check_cycles.py
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.1.0
+        with:
+          enable-cache: true
+
+      - name: Install the project and its dev tools
+        run: uv sync --frozen
+
+      # CI has no .env: tests/conftest.py points the database at a temporary
+      # folder and sets AUTH_MODE=dev before any import of the project.
+      - name: Run the tests
+        run: uv run pytest
