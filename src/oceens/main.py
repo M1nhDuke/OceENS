@@ -176,9 +176,25 @@ def create_app():
     # is already loaded when it reads the signed-in user.
     @app.middleware("http")
     async def production_signals_context(request: Request, call_next):
-        """Captures a request's exception with the user's identity."""
-        with request.app.state.production_signals.request_context(request):
-            return await call_next(request)
+        """Captures a request's exception with the user's identity.
+
+        Also logs one line per request, so an error's rate can be read on its
+        route. The route's template only: a URL can carry a secret in it.
+        """
+        status = 500
+        try:
+            with request.app.state.production_signals.request_context(request):
+                response = await call_next(request)
+                status = response.status_code
+                return response
+        finally:
+            route = request.scope.get("route")
+            logger.info(
+                "request %s %s %s",
+                request.method,
+                getattr(route, "path", "unmatched"),
+                status,
+            )
 
     # SessionMiddleware (authentification)
     app.add_middleware(

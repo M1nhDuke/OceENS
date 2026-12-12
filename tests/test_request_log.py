@@ -8,7 +8,25 @@ the browser sent: a query string can hold a secret (`/auth/callback?code=`).
 import asyncio
 import logging
 
+import pytest
+
 from oceens.main import app
+
+
+@pytest.fixture
+def lines(caplog):
+    """The request lines logged during the test.
+
+    The handler goes on `uvicorn` itself: once uvicorn's logging config is
+    loaded (another test does), `uvicorn` no longer propagates to the root.
+    """
+    uvicorn_logger = logging.getLogger("uvicorn")
+    uvicorn_logger.addHandler(caplog.handler)
+    caplog.set_level(logging.INFO, logger="uvicorn")
+    yield lambda: [
+        r.getMessage() for r in caplog.records if r.getMessage().startswith("request ")
+    ]
+    uvicorn_logger.removeHandler(caplog.handler)
 
 
 def get(path, query=b""):
@@ -37,31 +55,21 @@ def get(path, query=b""):
     asyncio.run(app(scope, receive, send))
 
 
-def request_lines(caplog):
-    return [r.getMessage() for r in caplog.records if r.getMessage().startswith("request ")]
-
-
-def test_a_request_logs_one_line_with_its_route_and_status(caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn")
-
+def test_a_request_logs_one_line_with_its_route_and_status(lines):
     get("/login")
 
-    [line] = request_lines(caplog)
+    [line] = lines()
     assert line.startswith("request GET /login ")
 
 
-def test_the_line_never_carries_the_query_string(caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn")
-
+def test_the_line_never_carries_the_query_string(lines):
     get("/login", query=b"code=a-secret-code")
 
-    assert "a-secret-code" not in " ".join(request_lines(caplog))
+    assert "a-secret-code" not in " ".join(lines())
 
 
-def test_a_path_no_route_matches_is_logged_without_its_path(caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn")
-
+def test_a_path_no_route_matches_is_logged_without_its_path(lines):
     get("/no/such/page/a-secret-token")
 
-    [line] = request_lines(caplog)
+    [line] = lines()
     assert line == "request GET unmatched 404"
