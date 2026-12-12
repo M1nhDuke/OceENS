@@ -32,7 +32,12 @@ from sqlmodel import Session, select
 
 from oceens import production_signals
 from oceens.core.database import engine
-from oceens.models import Answer, LLMProvider, Prompt, Submission, Summary
+from oceens.models import Answer, LLMProvider, Prompt, Submission
+from oceens.summaries_queue import (
+    POLL_INTERVAL_SECONDS,
+    REQUEST_TIMEOUT_SECONDS,
+    next_pending,
+)
 from oceens.services.llm_client import (
     LLMConfigError,
     ask_model,
@@ -51,11 +56,6 @@ logger = logging.getLogger("uvicorn.error")
 # for no signed-in user, and does not invent one.
 DAEMON_NAME = "oceens-summaries"
 
-
-# How long to wait when the queue is empty.
-POLL_INTERVAL_SECONDS = 30
-
-REQUEST_TIMEOUT_SECONDS = 120
 
 # Provider used by prompts created before the
 # multi-provider configuration (`Prompt.provider_id` NULL).
@@ -383,9 +383,7 @@ def run(signals):
 
     while True:
         with Session(engine) as session:
-            summary_row = session.exec(
-                select(Summary).where(Summary.http_status == 0)
-            ).first()
+            summary_row = next_pending(session)
 
             if not summary_row:
                 time.sleep(POLL_INTERVAL_SECONDS)
